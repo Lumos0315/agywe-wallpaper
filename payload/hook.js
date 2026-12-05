@@ -12,12 +12,42 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
 const { Readable } = require("stream");
+let updateMod = null;
+try { updateMod = require("./update.js"); } catch (e) { try { console.error("[agywe] update.js 未加载：", e); } catch (_) { } }
+let TEXTS = null;
+try { TEXTS = require("./texts.js"); } catch (e) { try { console.error("[agywe] texts.js 未加载：", e); } catch (_) { } }
 
 const AGYWE_VERSION = "__AGYWE_VERSION__";
 const SCHEME = "agywe";
 const ORIGIN = `${SCHEME}://app`;
 const APP_DIR = path.join(__dirname, "app");
 const TOKEN = crypto.randomBytes(16).toString("hex");
+
+// ---------------------------------------------------------------------------
+// v0.15：后台自动更新检查（只读 GitHub Releases API，失败静默，不阻塞启动）
+// 结果缓存在内存里，设置页通过 /api/update-check 拉取；真正的下载/安装仍由用户在
+// 设置页点击确认后触发，不做无提示的自动替换。
+// ---------------------------------------------------------------------------
+let updateCache = { checkedAt: 0, result: null };
+const UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000; // 每 12 小时最多主动查一次
+async function runUpdateCheck(force) {
+  if (!updateMod) return { ok: false, reason: "updater-unavailable" };
+  if (!force && Date.now() - updateCache.checkedAt < UPDATE_CHECK_INTERVAL_MS && updateCache.result) return updateCache.result;
+  try {
+    const r = await updateMod.checkForUpdate(AGYWE_VERSION);
+    updateCache = { checkedAt: Date.now(), result: r };
+    return r;
+  } catch (e) {
+    const r = { ok: false, reason: String((e && e.message) || e) };
+    updateCache = { checkedAt: Date.now(), result: r };
+    return r;
+  }
+}
+// 启动后延迟 30 秒查一次，避免抢占启动期的网络/CPU；之后设置页自己按需刷新
+try {
+  const t0 = setTimeout(() => { runUpdateCheck(false).catch(() => { }); }, 30000);
+  if (t0 && typeof t0.unref === "function") t0.unref();
+} catch { }
 
 // ---------------------------------------------------------------------------
 // 诊断日志：插件文件夹 agywe-diag.log（存在时）+ %APPDATA%\Antigravity\agywe\diag.log
@@ -835,6 +865,11 @@ async function handleApi(sub, request, url) {
   if (sub === "config" && method === "GET") return json(loadConfig());
   if (sub === "defaults" && method === "GET") return json(DEFAULTS);
   if (sub === "stats" && method === "GET") return json({ days: statsWindow(Math.max(1, Math.min(30, Number(url.searchParams.get("days")) || 7))) });
+  // v0.15：自动更新——只读检查 + 用户确认后下载，不做无提示自更新
+  if (sub === "update-check" && method === "GET") {
+    const force = url.searchParams.get("force") === "1";
+    return json(await runUpdateCheck(force));
+  }
   if (sub === "info" && method === "GET") {
     const p = await wePaths(false);
     return json({ version: AGYWE_VERSION, app: app.getVersion(), electron: process.versions.electron, paths: p, configPath, petApps: petApps.map((x) => ({ name: x.name, dir: x.dir })), audioState, nowPlaying: npPublic(), npError, npSuspended, npMode: npUseFile ? "file" : "encoded", autofix: autofixInfo(),
@@ -877,6 +912,27 @@ async function handleApi(sub, request, url) {
   if (sub.startsWith("system/")) return new Response(null, { status: 404 });
   // 以下接口会改动东西，需要令牌（只有 agywe 自己的页面拿得到）
   if (!tokenOk(request)) return json({ error: "forbidden" }, 403);
+  // v0.15：下载更新包会写本机文件 + 发外部网络请求，必须跟其它写接口一样卡在令牌检查之后，
+  // 不能放在前面——这是会改动东西的接口，和 buddy-import 等同样的道理。
+  if (sub === "update-download" && method === "POST") {
+    if (!updateMod) return json({ ok: false, reason: TEXTS ? TEXTS.update.updaterUnavailable : "updater-unavailable" }, 200);
+    let body = {};
+    try { body = await request.json(); } catch { }
+    const assetUrl = String(body.url || "");
+    const sha256 = String(body.sha256 || "");
+    if (!assetUrl || !/^https:\/\/(github\.com|objects\.githubusercontent\.com)\//.test(assetUrl)) {
+      return json({ ok: false, reason: TEXTS ? TEXTS.update.rejectedUrl : "不是来自 GitHub 的合法下载地址，已拒绝" }, 200);
+    }
+    try {
+      const dlDir = path.join(path.dirname(configPath), "updates");
+      await fsp.mkdir(dlDir, { recursive: true });
+      const dest = path.join(dlDir, "agywe-update-" + Date.now() + ".zip");
+      const r = await updateMod.downloadAsset(assetUrl, dest, { expectedSha256: sha256 });
+      return json({ ok: true, path: r.path, sha256: r.sha256, bytes: r.bytes });
+    } catch (e) {
+      return json({ ok: false, reason: String((e && e.message) || e) }, 200);
+    }
+  }
   if (sub === "usage-summary" && method === "GET") {
     const u = usageM();
     return json(u ? await u.summary(Number(url.searchParams.get("days")) || 30) : { ok: false, reason: "load" });
@@ -1654,6 +1710,33 @@ function autofixInfo() {
 }
 
 // ---------------------------------------------------------------------------
+// v0.15：版本漂移提醒 —— 这是 autofix 机制（见 watchUpdater / spawnWatcher）之外的
+// 一道补充提示，不是替代它。autofix 只在"本次会话内检测到 Antigravity 走自动更新流程"
+// 时才会在退出后自动重新打补丁；如果用户关掉了自动重装，或者 Antigravity 是被别的方式
+// 更新的（例如手动重装），hook.js 下次照常被加载，但记录的安装版本号和现在跑着的版本号
+// 会不一样——这种情况下主动提示一次，而不是让用户对着可能已经不匹配的壁纸界面自己猜。
+// 只读 dist/agywe/manifest.json（install.cjs 装的时候写的），不读写任何官方文件。
+let versionDriftNotified = false;
+function checkVersionDrift() {
+  if (versionDriftNotified) return;
+  try {
+    const manifestPath = path.join(__dirname, "manifest.json");
+    if (!fs.existsSync(manifestPath)) return;
+    const m = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const installedFor = m && m.appVersion;
+    const running = app.getVersion();
+    if (!installedFor || !running || installedFor === running) return;
+    versionDriftNotified = true;
+    diagWrite(`[agywe] 版本漂移：装的时候是 Antigravity ${installedFor}，现在是 ${running}`);
+    if (electron.Notification && electron.Notification.isSupported()) {
+      const title = TEXTS ? TEXTS.versionDrift.title : "agywe 壁纸插件";
+      const body = TEXTS ? TEXTS.versionDrift.body(installedFor, running) : `检测到 Antigravity 已更新到 ${running}（装插件时是 ${installedFor}）。如果壁纸/桌宠外观有异常，重新运行一次 install.cmd 即可恢复。`;
+      new electron.Notification({ title, body, silent: true }).show();
+    }
+  } catch (e) { warn("version drift check failed", e); }
+}
+
+// ---------------------------------------------------------------------------
 // 开屏动画：hub 页面的 preload 一开始就用同步 IPC 来问"这次要不要播、怎么播"
 // 一定要回复（finally），否则页面会卡住
 // ---------------------------------------------------------------------------
@@ -2112,11 +2195,19 @@ function trackWin(wc) {
 }
 try {
   ipcMain.handle("agywe:win-state", (e) => {
-    trackWin(e.sender);
-    const win = BrowserWindow.fromWebContents(e.sender);
-    return win ? winState(win) : { focused: true, minimized: false };
+    // v0.15：原来没有内层 try/catch——外层那个只在注册时生效，真正调用时如果
+    // trackWin / winState 抛错（比如窗口正好在这一刻被销毁），会变成一个未处理的
+    // IPC 异常传回渲染进程。这里补上内层兜底，异常时退回一个安全的默认状态。
+    try {
+      trackWin(e.sender);
+      const win = BrowserWindow.fromWebContents(e.sender);
+      return win ? winState(win) : { focused: true, minimized: false };
+    } catch (err) {
+      warn("win-state ipc failed (call)", err);
+      return { focused: true, minimized: false };
+    }
   });
-} catch (e) { warn("win-state ipc failed", e); }
+} catch (e) { warn("win-state ipc failed (register)", e); }
 
 // ---------------------------------------------------------------------------
 // v0.9 今日统计：完成 / 需要确认 / 出错次数、agent 跑了多久、番茄钟，按天存在 stats.json（留 60 天）
@@ -2449,6 +2540,7 @@ app.whenReady().then(() => {
     installPower();
     setTimeout(scanHotkeyConflicts, 9000);
     setTimeout(() => { loadFuses().catch(() => { }); }, 25000);
+    setTimeout(checkVersionDrift, 10000);
   } catch (e) { warn("init failed", e); }
 }).catch(() => { });
 

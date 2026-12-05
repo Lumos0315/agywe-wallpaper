@@ -1,0 +1,35 @@
+name: smoke-test
+
+# v0.15：每次 push / PR 自动跑一遍 test/smoke.cjs 里的断言测试。
+# 这些测试本身是只读的静态检查（比如校验 install.cjs 的补丁锚点、payload 文件是否齐全），
+# 不会真的去装一个 Antigravity 环境，所以可以在普通的 ubuntu runner 上跑，跑得快也不需要 Windows。
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 运行 smoke 测试
+        run: node test/smoke.cjs
+
+      - name: 校验更新模块语法（仅编译，不联网执行）
+        run: node --check payload/update.js
+
+      - name: 校验安装器语法
+        run: node --check install.cjs
+
+      - name: 校验 hook.js 语法
+        run: node --check payload/hook.js

@@ -23,7 +23,9 @@ const path = require("path");
 const crypto = require("crypto");
 const cp = require("child_process");
 
-const AGYWE_VERSION = "0.14.0";
+const AGYWE_VERSION = "0.15.0";
+let TEXTS = null;
+try { TEXTS = require(path.join(__dirname, "payload", "texts.js")); } catch { TEXTS = null; }
 const PAYLOAD = path.join(__dirname, "payload");
 const PATCHED = ["dist/main.js", "dist/customScheme.js", "dist/preload.js"];
 const MARK = "dist/agywe/manifest.json";
@@ -321,10 +323,12 @@ function ensureClosed(force) {
   if (force) {
     info("正在结束 Antigravity 进程:", pids.join(", "));
     try { cp.execFileSync("taskkill", ["/F", "/IM", "Antigravity.exe", "/FI", `PID ne ${process.pid}`], { windowsHide: true, stdio: "ignore" }); } catch { }
-    const t = Date.now(); while (runningPids().length && Date.now() - t < 5000) { /* wait */ }
+    // v0.15：原来是 CPU 满载空转等关闭，改成每 100ms 轮询一次，减少安装期间的无意义 CPU 占用
+    const t = Date.now();
+    while (runningPids().length && Date.now() - t < 5000) sleepMs(100);
     if (!runningPids().length) return;
   }
-  throw new Error("Antigravity 还在运行（进程 " + pids.join(", ") + "）。请先完全退出它（包括右下角托盘图标 → 退出），再重新运行。\n  也可以加 --force 让安装器自动结束它（未保存的内容会丢失）。");
+  throw new Error(TEXTS ? TEXTS.install.stillRunning(pids) : "Antigravity 还在运行（进程 " + pids.join(", ") + "）。请先完全退出它（包括右下角托盘图标 → 退出），再重新运行。\n  也可以加 --force 让安装器自动结束它（未保存的内容会丢失）。");
 }
 
 function sleepMs(ms) {
@@ -370,7 +374,7 @@ function writeAtomic(target, buf) {
 // ---------------------------------------------------------------------------
 function status(dir) {
   const asar = path.join(dir, "resources", "app.asar");
-  if (!fs.existsSync(asar)) throw new Error("找不到 " + asar + "，请用 --exe 或 --dir 指定 Antigravity 的位置");
+  if (!fs.existsSync(asar)) throw new Error(TEXTS ? TEXTS.install.needExe(asar) : "找不到 " + asar + "，请用 --exe 或 --dir 指定 Antigravity 的位置");
   const a = readAsar(asar);
   const pkg = JSON.parse(fileBytes(a, "package.json").toString("utf8"));
   const mark = fileBytes(a, MARK);
@@ -390,7 +394,7 @@ function install(dir, force) {
   const asar = path.join(dir, "resources", "app.asar");
   const { a, pkg, installed, fuses } = status(dir);
   if (fuses && fuses.found && fuses.asarIntegrity === true) {
-    throw new Error("这个版本的 Antigravity 打开了「程序包完整性校验」（Electron 的 EnableEmbeddedAsarIntegrityValidation）。\n" +
+    throw new Error(TEXTS ? TEXTS.install.fuseBlocked : "这个版本的 Antigravity 打开了「程序包完整性校验」（Electron 的 EnableEmbeddedAsarIntegrityValidation）。\n" +
       "  改动 app.asar 后它会直接启动失败，所以这次没有修改任何文件，Antigravity 照常能用。\n" +
       "  插件暂时没法装在这个版本上，等插件更新吧。");
   }
@@ -447,9 +451,23 @@ function restore(dir, force) {
   info("✅ 已用整包备份覆盖 app.asar（" + vb + "）");
 }
 
+// v0.15：命令行查新版本，复用 payload/update.js 的检查逻辑，不涉及任何文件改写，
+// 纯只读操作——方便在跑 install 之前先确认有没有必要更新。
+async function checkUpdateCli() {
+  let updateMod;
+  try { updateMod = require(path.join(PAYLOAD, "update.js")); }
+  catch (e) { console.log("[agywe] ❌ 更新模块加载失败：" + (e && e.message || e)); process.exitCode = 1; return; }
+  info(TEXTS ? TEXTS.update.checking : "正在查询 GitHub 上的最新版本…");
+  const r = await updateMod.checkForUpdate(AGYWE_VERSION);
+  if (!r.ok) { console.log("[agywe] " + (TEXTS ? TEXTS.update.queryFailed(AGYWE_VERSION, r.reason) : "查询失败（" + r.reason + "），本机仍是 v" + AGYWE_VERSION + "，不影响正常使用。")); return; }
+  if (r.hasUpdate) info(TEXTS ? TEXTS.update.found(r.latestVersion, AGYWE_VERSION, r.releaseUrl) : `发现新版本 v${r.latestVersion}（当前 v${AGYWE_VERSION}）。详情：${r.releaseUrl || "(无链接)"}`);
+  else info(TEXTS ? TEXTS.update.upToDate(AGYWE_VERSION) : "已经是最新版本 v" + AGYWE_VERSION + "。");
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const dir = resolveDir(args);
+  if (args.cmd === "check-update") { checkUpdateCli().catch((e) => { console.log("[agywe] ❌ " + (e && e.message || e)); process.exitCode = 1; }); return; }
   try {
     if (args.cmd === "install") install(dir, args.force);
     else if (args.cmd === "uninstall") uninstall(dir, args.force);

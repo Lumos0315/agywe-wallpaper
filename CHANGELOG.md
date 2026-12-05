@@ -1,5 +1,34 @@
 # 更新记录
 
+## v0.15.0（自动更新检查 + 安装器与运行时健壮性修复）
+
+- **新增只读的自动更新检查**（`payload/update.js`）：启动 30 秒后、以及手动触发时，
+  向 GitHub 公开 Releases API（`/repos/Lumos0315/agywe-wallpaper/releases/latest`）查询最新版本号，
+  不上传任何本机数据、不带用户标识；查询失败（断网/限流/超时）全部静默降级，绝不影响壁纸插件本身运行。
+  新增 `hook.js` 的 `/api/update-check`（只读）与 `/api/update-download`（仅接受 github.com /
+  objects.githubusercontent.com 域名，下载后按 SHA-256 校验，不吞校验失败）两个接口；真正替换
+  `app.asar` 的动作仍必须用户手动确认后触发，不做无提示自更新。
+  命令行新增 `node install.cjs check-update`，纯只读，装之前先看看有没有必要更新。
+  **开发过程中的修正**：`update-download` 接口最初被错误地放在了插件身份令牌检查之前，
+  等同于让这个会写文件/发外部请求的动作绕开了身份校验；复核后已移到令牌检查之后，
+  与项目里其它写接口（如 `buddy-import`）的保护方式一致。
+  **合并时的审计修正**：`downloadAsset` 的 302 重定向原来跟随任意域名且没有次数限制——
+  接口层的 GitHub 域名白名单只挡了初始 URL，重定向可以绕到任意地址，恶意服务器还能用
+  无限重定向挂住下载。已改为重定向同样过 github.com / objects.githubusercontent.com
+  白名单，并加 5 次上限。
+- **安装器稳健性优化**：`ensureClosed()` 里原来结束进程后是 CPU 满载空转等待，改成每 100ms 轮询一次。
+- **修复 `agywe:win-state` 缺少内层异常捕获**（`payload/hook.js`）：原来只有注册时的外层
+  `try/catch`，调用时如果 `trackWin`/`winState` 抛错会变成未处理异常；补上内层兜底。
+- **新增版本漂移提醒**（`payload/hook.js`）：对现有 autofix 机制的补充，只读比对安装时记录的
+  Antigravity 版本号和当前运行版本号，不一致时弹一次本机通知提示重新运行安装脚本，不联网、
+  不改任何官方文件。
+- **新增界面文字集中管理**（`payload/texts.js`）：收纳这次改动涉及的提示文案（更新检查、
+  版本漂移通知、`install.cjs` 的三条关键报错），不是 i18n，也没有对 `settings.js` 做全量搬迁。
+- **新增自动化测试流水线**（`.github/workflows/smoke-test.yml`）：每次 push / PR 跑一遍
+  `test/smoke.cjs` 加三个文件的语法校验。
+- 未改变原有壁纸、毛玻璃、桌宠、汉化等核心功能的实现方式，未采用任何内存注入/动态挂钩官方
+  函数的方式——核心安装方式仍是原项目的改写 `app.asar` + 用户手动确认执行。
+
 ## v0.14.0（思考档位滑条）
 
 - **模型选择面板里的「推理等级」滑条**（「小组件」页，默认开）：
