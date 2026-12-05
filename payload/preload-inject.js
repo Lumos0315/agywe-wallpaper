@@ -560,7 +560,13 @@ html.agywe-hideall #agywe-jump, html.agywe-hideall #agywe-cc { display: none !im
 #agywe-dock .agywe-use .agywe-pv { display: none; }
 #agywe-dock .agywe-use.pill { width: auto; max-width: 330px; padding: 4px 12px 4px 5px; border-radius: 999px; }
 #agywe-dock .agywe-use.pill .agywe-pv { display: flex; align-items: center; gap: 7px; }
-#agywe-dock .agywe-use.pill .agywe-cv, #agywe-dock .agywe-use.pill .agywe-x { display: none; }
+    #agywe-dock .agywe-use.pill .agywe-cv, #agywe-dock .agywe-use.pill .agywe-x { display: none; }
+    /* v0.14.1 试管形态（来自 Obsidian Prism 的 vial-core 水面物理）：canvas 内部 96×220，显示时等比缩小 */
+    #agywe-dock .agywe-use .agywe-vial { display: none; }
+    #agywe-dock .agywe-use.vial { width: auto; padding: 5px 7px; border-radius: 14px; }
+    #agywe-dock .agywe-use.vial .agywe-vial { display: block; }
+    #agywe-dock .agywe-use.vial .agywe-pv, #agywe-dock .agywe-use.vial .agywe-cv, #agywe-dock .agywe-use.vial .agywe-x { display: none; }
+    #agywe-dock .agywe-use .agywe-vial canvas { display: block; width: 34px; height: 78px; }
 #agywe-dock .agywe-pt { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 #agywe-dock .agywe-ring { width: 56px; height: 56px; flex: none; position: relative; }
 #agywe-dock .agywe-ring.sm { width: 22px; height: 22px; }
@@ -1737,6 +1743,8 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
       if (sig !== lastGlassSig) { lastGlassSig = sig; clearGlass(); }
       if (!on || !cfg.glass) clearGlass(); else scheduleScan();
       ensureFrame();
+      effortSync();
+      glyphSync();
     }
 
     let scanQueued = false, scanUrgent = false;
@@ -4091,7 +4099,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     function setUseMode(m) {
       if (cfg) cfg.usage = { ...useCfg(), mode: m };
       post({ type: "agywe:save-cfg", patch: { usage: { ...useCfg(), mode: m } } });
-      if (use.c) { use.c.el.classList.toggle("pill", m === "pill"); usePaint(); }
+      if (use.c) { use.c.el.classList.toggle("pill", m === "pill"); use.c.el.classList.toggle("vial", m === "vial"); usePaint(); }
       use.force = true;
       if (m === "card") quotaFetch(!!(use.qWait && !use.quota));
       clearTimeout(use.t); use.t = setTimeout(usePoll, 50);
@@ -4104,6 +4112,29 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       const pv = document.createElement("div"); pv.className = "agywe-pv";
       const pr = ringEl("sm"); const pt = document.createElement("span"); pt.className = "agywe-pt"; pt.textContent = "用量…";
       pv.append(pr.box, pt);
+      // v0.14.1 试管（来自 Obsidian Prism 的 vial-core，水面物理；水位 = 上下文占用比例）
+      const vv = document.createElement("div"); vv.className = "agywe-vial";
+      const vcv = document.createElement("canvas");
+      vv.appendChild(vcv);
+      let vial = null;
+      try {
+        const vlib = (typeof globalThis !== "undefined" && globalThis.__agVialCore) || window.__agVialCore;
+        if (vlib && typeof vlib.mountPhysicalWaterVial === "function") {
+          vial = vlib.mountPhysicalWaterVial(vcv, {
+            getState: () => {
+              const L = use.data && use.data.last;
+              const fill = L && L.max ? clamp(L.ctx / L.max, 0.06, 0.95) : 0.06;
+              return {
+                isDark: !document.documentElement.classList.contains("agywe-darktext"),
+                camp: /claude/i.test(String((L && L.model) || "")) ? "claude" : "gemini",
+                critical: fill >= 0.85,
+                fill,
+                streaming: agents > 0,
+              };
+            },
+          });
+        }
+      } catch (e) { diagLite("vial-mount", { error: String(e && e.message || e) }); }
       // 卡片
       const cv = document.createElement("div"); cv.className = "agywe-cv";
       const hd = document.createElement("div"); hd.className = "agywe-wh";
@@ -4120,11 +4151,11 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       cv.append(hd, top, lines, qbox, foot);
       const x = document.createElement("button"); x.className = "agywe-x"; x.textContent = "✕"; x.title = "收成小胶囊（双击也能切换）";
       x.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); setUseMode("pill"); });
-      el.append(pv, cv, x);
-      el.addEventListener("dblclick", (e) => { if (e.target.closest && e.target.closest("button")) return; setUseMode(useCfg().mode === "pill" ? "card" : "pill"); });
+      el.append(pv, vv, cv, x);
+      el.addEventListener("dblclick", (e) => { if (e.target.closest && e.target.closest("button")) return; setUseMode(useCfg().mode === "card" ? "pill" : "card"); });
       el.addEventListener("click", (e) => { if (useCfg().mode === "pill" && !(e.target.closest && e.target.closest("button")) && !dock.drag) { /* 单击胶囊不展开，免得拖动时误触；双击展开 */ } });
-      el.addEventListener("mouseenter", () => { if (use.qWait && !use.quota) quotaFetch(true); else if (useCfg().mode === "pill") quotaFetch(false); });
-      return { el, pr, pt, sub, cr, meta, lines, qbox, foot };
+      el.addEventListener("mouseenter", () => { if (use.qWait && !use.quota) quotaFetch(true); else if (useCfg().mode !== "card") quotaFetch(false); });
+      return { el, pr, pt, sub, cr, meta, lines, qbox, foot, vv, vial };
     }
     function lineRow(parent, name, val, tip) {
       const r = document.createElement("div"); r.className = "agywe-ul";
@@ -4151,7 +4182,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       else pt = "上下文 " + fmtPct(ctxPct) + " · 命中 " + fmtPct(hitNow) + (b5 && b5.frac != null ? " · " + bucketLabel(b5).replace(" 小时", "h") + " 剩 " + fmtPct(b5.frac * 100) : "");
       if (c.pt.textContent !== pt) c.pt.textContent = pt;
       c.el.title = L ? (d.title ? "「" + d.title + "」\n" : "") + "上下文 " + fmtTok(L.ctx) + " / " + fmtTok(L.max) + "\n本轮：输入 " + fmtTok(L.in) + " · 缓存命中 " + fmtTok(L.cache) + " · 输出 " + fmtTok(L.out) + "\n双击展开" : "双击展开";
-      if (useCfg().mode === "pill") return;
+      if (useCfg().mode !== "card") return;   // 胶囊 / 试管到这里就够（试管水位由 getState 回调驱动）
       // 卡片
       c.sub.textContent = d && d.title ? (d.title.length > 18 ? d.title.slice(0, 17) + "…" : d.title) : "";
       c.sub.title = d && d.title ? d.title : "";
@@ -4232,6 +4263,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       ensureDock();
       if (!use.c || !use.c.el.isConnected) { use.c = buildUse(); dock.root.insertBefore(use.c.el, dock.root.firstChild); usePaint(); usePoll(); }
       use.c.el.classList.toggle("pill", useCfg().mode === "pill");
+      use.c.el.classList.toggle("vial", useCfg().mode === "vial");
       placeDock();
     }
     function toggleUseCard() {
@@ -7169,6 +7201,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     }
     const DUR = String.raw`(?:(?:\d+(?:\.\d+)?|an?)\s*[a-z]+(?:,?\s+(?:and\s+)?)?)+`;
     const ZH_RE = [
+      [/^(?:Good to see you|Hey there|Welcome back|Ready when you are|How can I help|What should we build|What are we working on|What would you like to|Let's get started|What's next)\b.*$/i, () => "很高兴见到你，今天想做什么？"],
       [/^(?:just now|now)$/i, () => "刚刚"],
       [new RegExp("^(" + DUR + ")\\s+ago$", "i"), (m) => { const d = zhDur(m[1]); return d ? d + "前" : null; }],
       [new RegExp("^resets?\\s+in\\s+(" + DUR + ")$", "i"), (m) => { const d = zhDur(m[1]); return d ? d + "后重置" : null; }],
@@ -7231,7 +7264,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       [/^(\d+) (files?|changes?|items?|results?|messages?|conversations?|projects?|skills?|rules?|plugins?|tasks?)$/i, (m) => m[1] + " 个" + ({ file: "文件", change: "改动", item: "项目", result: "结果", message: "消息", conversation: "对话", project: "项目", skill: "技能", rule: "规则", plugin: "插件", task: "任务" })[m[2].toLowerCase().replace(/s$/, "")]],
       [/^(\d+(?:\.\d+)?\s*(?:s|m|h|d|w|mo|y))(?:\s+\d+(?:\.\d+)?\s*(?:s|m|h|d|w|mo|y))*$/, (m) => zhDur(m[0])]
     ];
-    const ZH_EXCL = 'pre, code, kbd, samp, textarea, input, select[multiple], script, style, noscript, title, svg, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], .xterm, .monaco-editor, .cm-editor, .agy-user-bubble, [class*="markdown"], [class*="prose"], [class*="thought" i] p, [data-agywe-noi18n], #antigravity-catgirl-dock';
+    const ZH_EXCL = 'pre, code, kbd, samp, textarea, input, select[multiple], script, style, noscript, title, svg, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], .xterm, .monaco-editor, .cm-editor, .agy-user-bubble, [class*="markdown"], [class*="prose"], [class*="thought" i] p, [data-agywe-noi18n], #antigravity-catgirl-dock, .ces-ag-section, .ces-set, .ces-menu-section, .ag-cs-model-glyph';
     const ZH_ATTRS = ["placeholder", "aria-label", "title", "data-placeholder", "aria-placeholder", "data-tooltip"];
     const ZH_ATTR_SEL = ZH_ATTRS.map((a) => "[" + a + "]").join(",");
     const zh = { on: false, map: null, mapFold: null, extraSig: null, txt: new WeakMap(), att: new WeakMap(), miss: new Map(), n: 0, obs: null, q: [], raf: 0 };   // q: [节点, 0 整棵 | 1 只看这段文字 | 2 只看属性]
@@ -7326,7 +7359,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
         el.setAttribute(a, z);
       }
     }
-    const ZH_ATTR_EXCL = "[data-agywe-noi18n], #antigravity-catgirl-dock, .xterm, .monaco-editor, .cm-editor";
+    const ZH_ATTR_EXCL = "[data-agywe-noi18n], #antigravity-catgirl-dock, .xterm, .monaco-editor, .cm-editor, .ces-ag-section, .ces-set, .ces-menu-section, .ag-cs-model-glyph";
     // 遍历一棵子树：碰到不该翻的容器（代码块、编辑器、对话正文…）整棵跳过
     function zhWalk(root, budget) {
       if (!root) return budget;
@@ -7406,10 +7439,87 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       } catch (e) { lastErr = "zh: " + String(e && e.message || e); }
     }
     function zhReport() { return { on: zh.on, replaced: zh.n, missN: zh.miss.size, miss: [...zh.miss.keys()].slice(-300) }; }
+    // v0.13.2：把运行中仍未翻到的界面文字定期交给主进程落盘，供更新后的自动汉化检查使用
+    try {
+      const zhSend = () => { try { ipcRenderer.send("agywe:zh-report", zhReport()); } catch { } };
+      setTimeout(zhSend, 8000);
+      setInterval(zhSend, 30000);
+    } catch { }
+
+    // ---- v0.14 思考档位滑块（来自 antigravity-codex-effort-slider，MIT；文件在 agywe/effort-slider.js，头部有完整声明）----
+    // 它的工作方式是往 Antigravity 的模型选择面板里插一行可拖动的「推理等级」滑条（React Fiber 提交真实档位），
+    // 这是本插件唯一一处往 Antigravity 界面里插节点的功能，所以：默认开、可在「小组件」页关；
+    // 检测到 Obsidian Prism 或独立版滑块已经在了就礼貌让位，不重复挂；一键隐藏 / 插件总开关关掉时卸载还原。
+    // ---- v0.14.1 思考档位滑块（来自 Obsidian Prism 的 vendor/effort-slider，GPL-3.0）----
+    // 滑块要读 React fiber 才能拿到档位数据，而 preload 这边看不到页面那边的 React 数据（和用量卡片查额度一个道理，
+    // 见下面 QUOTA_JS 的注释）——所以滑块代码由安装器做成字符串常量 AGYWE_EFFORT_SLIDER_SRC，
+    // 这里用 webFrame.executeJavaScript 注入「主世界」（页面自己的环境）执行。生命周期仍由本插件管。
+    let effortInst = null, effortInjected = false;
+    const effortExec = (js) => { try { return webFrame && typeof webFrame.executeJavaScript === "function" ? webFrame.executeJavaScript(js) : undefined; } catch (e) { return undefined; } };
+    // 主世界启动：Prism / 独立版已挂就让位（window 全局只有主世界看得见，所以这个检查必须在主世界做）
+    const EFFORT_BOOT_JS = ";(function(){try{if(window.__agPrismEffortSlider||document.querySelector('.ces-ag-section,[data-ces-effort-row]')){window.__agyweEffortSliderState='foreign';return;}var l=window.AntigravityCodexEffortSlider;if(!l||typeof l.installCodexEffortSlider!=='function'){window.__agyweEffortSliderState='nolib';return;}if(window.__agCodexEffortSliderInstance&&window.__agCodexEffortSliderInstance.stop){try{window.__agCodexEffortSliderInstance.stop();}catch(e){}}window.__agCodexEffortSliderInstance=l.installCodexEffortSlider({document:document,window:window,skipGenericMenuObserver:true});window.__agyweEffortSliderState=window.__agCodexEffortSliderInstance?'on':'null';}catch(e){window.__agyweEffortSliderState='err:'+String(e&&e.message||e);}})();";
+    const EFFORT_STOP_JS = ";(function(){try{if(window.__agCodexEffortSliderInstance&&window.__agCodexEffortSliderInstance.stop){window.__agCodexEffortSliderInstance.stop();}delete window.__agCodexEffortSliderInstance;window.__agyweEffortSliderState='off';}catch(e){}})();";
+    function effortStop() { try { effortInst && effortInst.stop && effortInst.stop(); } catch (e) { } effortInst = null; }
+    function effortWant() {
+      if (hideAll) return false;
+      if (!cfg) return true;   // 配置还没到：按默认开（和挂件一个策略），cfg 到了再校正
+      return !!(cfg.enabled && cfg.effortSlider !== false);
+    }
+    function effortSync() {
+      if (!effortWant()) { if (effortInst) effortStop(); return; }
+      if (effortInst || !document.body) return;
+      // 别人（Prism / 独立版）挂的滑条：DOM 跨上下文看得见，直接让位
+      if (document.querySelector(".ces-ag-section, [data-ces-effort-row]")) return;
+      try {
+        if (typeof AGYWE_EFFORT_SLIDER_SRC !== "string") { diagLite("effort-slider-boot", { error: "no src" }); return; }
+        // 源码只注入一次；之后 start/stop 都用小段代码
+        const p = effortExec(effortInjected ? EFFORT_BOOT_JS : (AGYWE_EFFORT_SLIDER_SRC + EFFORT_BOOT_JS));
+        effortInjected = true;
+        if (p && p.then) p.then(() => {
+          const q = effortExec("String(window.__agyweEffortSliderState||'')");
+          if (q && q.then) q.then((st) => diagLite("effort-slider", { on: st === "on", state: String(st), world: "main" })).catch(() => { });
+        }).catch((e) => diagLite("effort-slider-boot", { error: String(e && e.message || e) }));
+        effortInst = { stop: () => { effortExec(EFFORT_STOP_JS); } };
+        // v0.14 诊断探针：60 秒内每 2 秒记录挂载链路（面板 / 触发器 / 滑块就绪 / section / 图标数），开面板后自动现形
+        let pn = 0;
+        const probe = setInterval(() => {
+          if (pn++ >= 30 || !effortInst) { clearInterval(probe); return; }
+          try {
+            const trigEl = document.querySelector('[data-testid="model-selector-trigger"], button[aria-label^="Select model"]');
+            diagLite("effort-slider-probe", {
+              panel: !!document.querySelector('[data-testid="model-selector-panel"]'),
+              panelLb: !!document.querySelector('[role="listbox"][aria-label*="model" i]'),
+              portalMenu: document.querySelectorAll('[data-base-ui-portal] [role="menu"], [data-radix-popper-content-wrapper] [role="menu"]').length,
+              menuN: document.querySelectorAll('[role="menu"]').length,
+              trig: !!trigEl,
+              trigLabel: trigEl ? String(trigEl.getAttribute("aria-label") || "").slice(0, 40) : "",
+              ready: document.documentElement.getAttribute("data-ces-slider-ready") === "1",
+              section: !!document.querySelector(".ces-ag-section"),
+              glyphN: document.querySelectorAll(".ag-cs-model-glyph").length,
+            });
+          } catch (e) { }
+        }, 2000);
+      } catch (e) { diagLite("effort-slider-boot", { error: String(e && e.message || e) }); }
+    }
+
+    // ---- v0.14 模型品牌图标（来自 Obsidian Prism v1.0.8 的 model-glyph-crystal，GPL-3.0；调度层在 model-glyphs.js 末尾）----
+    // 给模型选择面板每一行和输入框旁的模型按钮注入 Gemini / Claude / OpenAI / DeepSeek / 智谱品牌图标，按档位着色。
+    // 2.37.0 没有官方图标（2.38 才上线），Prism 最新版也随官方图标退役了注入，所以用它的 v1.0.8 实现。
+    function glyphSync() {
+      const g = window.__agyweModelGlyphs;
+      if (!g) return;
+      const want = !hideAll && (!cfg || (cfg.enabled && cfg.modelGlyphs !== false));
+      try {
+        if (want) g.start();
+        else g.stop();
+      } catch (e) { diagLite("model-glyphs", { error: String(e && e.message || e) }); }
+    }
 
     function start() {
       ensureFrame();
       zhApply();
+      effortSync();
+      glyphSync();
       try {
         new MutationObserver((recs) => {
           if (av.root && recs.every((r) => av.root.contains(r.target))) return;   // 自己的头像层变化不算

@@ -23,7 +23,7 @@ const path = require("path");
 const crypto = require("crypto");
 const cp = require("child_process");
 
-const AGYWE_VERSION = "0.13.1";
+const AGYWE_VERSION = "0.14.0";
 const PAYLOAD = path.join(__dirname, "payload");
 const PATCHED = ["dist/main.js", "dist/customScheme.js", "dist/preload.js"];
 const MARK = "dist/agywe/manifest.json";
@@ -212,7 +212,7 @@ function patchMain(src) {
   return head + (m[3] ? "" : "\n") + HOOK_LINE + src.slice(head.length);
 }
 function patchScheme(src) { return src.replace(new RegExp(SCHEME_RE_SRC), (m) => m + SCHEME_ITEM); }
-function patchPreload(src, inject) { return src.replace(/\s*$/, "\n") + inject; }
+function patchPreload(src, inject, slider) { return src.replace(/\s*$/, "\n") + (slider || "") + inject; }
 
 function listPayload(dir, rel = "") {
   const out = [];
@@ -246,10 +246,32 @@ function buildInstall(pristine) {
   errs.filter((e) => e.includes("不影响壁纸")).forEach((e) => warn(e));
 
   const inject = fs.readFileSync(path.join(PAYLOAD, "preload-inject.js"), "utf8");
+  // v0.14：思考档位滑块直接内联进 preload（Antigravity 的 preload 是受限环境，require 加载不了包里的相对路径文件）。
+  // 用参数遮蔽 module / exports，UMD 就只会把 API 挂到 globalThis 上，不会碰 preload 自己的 module.exports。
+  // 内联段在 preload-inject.js 之前执行，必须先关掉它的自动启动，生命周期才由 preload-inject.js 的 effortSync 管。
+  // 滑块主体来自 Obsidian Prism 的适配版（GPL-3.0，适配 Antigravity 2.35–2.38），i18n 是它的设置菜单文案。
+  const sliderSrc = fs.readFileSync(path.join(PAYLOAD, "effort-slider.js"), "utf8");
+  const sliderI18nPath = path.join(PAYLOAD, "effort-slider-i18n.js");
+  const sliderI18n = fs.existsSync(sliderI18nPath) ? fs.readFileSync(sliderI18nPath, "utf8") : "";
+  const wrapInline = (code) => ";(function (module, exports) {\n" + code + "\n})(undefined, undefined);\n";
+  // v0.14.1：滑块必须在主世界（页面自己的环境）跑——preload 这边看不到 React 的 fiber 数据（和用量卡片查额度一个道理，
+  // 见 preload-inject.js 的 QUOTA_JS）。所以这里不再直接执行滑块代码，而是把它做成字符串常量 AGYWE_EFFORT_SLIDER_SRC，
+  // 由 preload-inject.js 的 effortSync 用 webFrame.executeJavaScript 注入主世界执行。
+  const sliderBoot = ";try { window.__agCodexEffortSliderDisableAutoBoot = true; } catch (e) { }\n"
+    + (sliderI18n ? wrapInline(sliderI18n) : "")
+    + wrapInline(sliderSrc)
+    + ";window.__agyweEffortSliderSrcLoaded = 1;\n";
+  const sliderInline = "const AGYWE_EFFORT_SLIDER_SRC = " + JSON.stringify(sliderBoot) + ";\n";
+  // v0.14：模型品牌图标（不依赖 React fiber，只读 DOM 文字，preload 环境直接执行；自带调度层，暴露 window.__agyweModelGlyphs）
+  const glyphsPath = path.join(PAYLOAD, "model-glyphs.js");
+  const glyphsInline = fs.existsSync(glyphsPath) ? wrapInline(fs.readFileSync(glyphsPath, "utf8")) : "";
+  // v0.14.1：512K 上下文试管（水面物理 + canvas 渲染，不依赖 fiber，preload 直接执行；暴露 window.__agVialCore）
+  const vialPath = path.join(PAYLOAD, "vial-core.js");
+  const vialInline = fs.existsSync(vialPath) ? wrapInline(fs.readFileSync(vialPath, "utf8")) : "";
   const ov = new Map();
   ov.set("dist/main.js", Buffer.from(patchMain(main), "utf8"));
   ov.set("dist/customScheme.js", Buffer.from(patchScheme(scheme), "utf8"));
-  ov.set("dist/preload.js", Buffer.from(patchPreload(preload, inject), "utf8"));
+  ov.set("dist/preload.js", Buffer.from(patchPreload(preload, inject, sliderInline + glyphsInline + vialInline), "utf8"));
   for (const p of PATCHED) ov.set("dist/agywe/orig/" + path.posix.basename(p), Buffer.from(fileBytes(pristine, p)));
   for (const rel of listPayload(PAYLOAD)) {
     if (rel === "preload-inject.js") continue;

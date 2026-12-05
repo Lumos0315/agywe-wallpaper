@@ -193,4 +193,13 @@ if ($Mode -eq "update") {
   Log ("开机检查：" + $m)
   if ($m -eq "no") { HandleMissing }
 }
+if ($Mode -ne "update") {
+  $gu = Join-Path $Dir "github-update.ps1"
+  if (Test-Path $gu) {
+    try {
+      Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$gu`" -Mode logon" -WindowStyle Hidden
+      Log "已启动 GitHub 自动更新检查"
+    } catch { Log ("GitHub 自动更新检查启动失败：" + $_.Exception.Message) }
+  }
+}
 try { $mtx.ReleaseMutex() } catch { }

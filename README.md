@@ -4,7 +4,7 @@
 > **非官方插件，与 Google、Antigravity 团队、Wallpaper Engine 均无关联。**
 > 它会改动 Antigravity 安装目录里的 `resources\app.asar`，可能违反 Antigravity 的使用条款（见下面的[账号风险](#账号风险装之前请看)）；Antigravity 更新后也可能失效。安装前会自动备份原版程序包，随时可以用 `uninstall.cmd` 还原。使用风险自负。
 
-当前版本：**v0.13.1** · 在 Windows 上的 Antigravity 2.34.0 / 2.35.1 / 2.35.2 测试通过 · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+当前版本：**v0.14.0** · 在 Windows 上的 Antigravity 2.34.0 / 2.35.1 / 2.35.2 测试通过 · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 把本机 Wallpaper Engine 的壁纸铺到 **Antigravity 桌面 App**（2.x Agent 版）界面后面。
 仿照 dsh-wallpaper-engine 的思路实现，场景壁纸用 WebWallGL（MIT）实时渲染。
@@ -20,6 +20,7 @@ Google 的服务条款字面上不允许修改它的软件，装这个插件严�
 - 只改你本机 Antigravity 的界面显示（壁纸、毛玻璃、汉化、挂件、桌宠、小组件）。
 - 不读取、不保存、不转发你的登录信息，不替你自动发消息，不调用模型，不碰额度。
 - 唯一会问 Google 的是用量卡片里的「额度」：调用的是 Antigravity 界面自己查额度的同一个函数（跟你打开模型选择看额度一样），默认每 5 分钟一次，在「小组件」里可以改成只在展开卡片时查，或者完全不查。
+- 思考档位滑条是唯一往 Antigravity 界面里插节点的功能：它调用的是 Antigravity 界面里你自己点选模型档位的同一个函数（跟你手动在菜单里点一下完全一样），不碰额度；Antigravity 更新后如果内部结构对不上，滑条会静默消失，不影响其他功能。
 - 安装前会备份原版程序包，`uninstall.cmd` 可以逐字节还原。
 
 工作账号、或者账号对你很重要的话，建议别装。
@@ -79,7 +80,9 @@ Google 的服务条款字面上不允许修改它的软件，装这个插件严�
 - **窗口按钮那一条**：右上角最小化 / 最大化 / 关闭那一条是系统画的，毛玻璃碰不到，可以设成透明，或者用底下的壁纸颜色去填。「外观」页。
 - **输入框外圈**：原来那圈深色外框换成一条细的半透明线，深浅可调。「外观」页。
 - **允许其他插件挂进界面**：猫猫桌宠这类插件要通过 Antigravity 的本机调试端口把自己挂进界面。打开这个开关后，插件在启动时直接打开这个端口（只监听 127.0.0.1、端口随机），不用再改快捷方式参数。新装默认关。「外观」页。
-- **用量卡片**：上下文占了多少、缓存命中率、生成速度、首字延迟，每一轮的输入 / 输出 / 思考 token，这个对话和今天、本月的总数，以及当前模型额度还剩多少、多久重置。平时是一个小胶囊，双击展开。「小组件」页还有按天、按模型的统计。
+- **用量卡片**：上下文占了多少、缓存命中率、生成速度、首字延迟，每一轮的输入 / 输出 / 思考 token，这个对话和今天、本月的总数，以及当前模型额度还剩多少、多久重置。平时是一个小胶囊，也可以换成**试管**——一根会晃的水试管，水位就是上下文占用比例（水面物理来自 Obsidian Prism 的 vial-core，GPL-3.0），双击展开成卡片。「小组件」页还有按天、按模型的统计。
+- **思考档位滑条**：在模型选择面板里加一条可拖动的「推理等级」滑条（Off / Low / Medium / High / Extra / Max，按模型实际支持的档位来）：拖动、点击轨道或按方向键切档，滑过档位立即生效，不用等松手；每个模型各自记住上次的档位，Orchestrator 规划器也联动；右键滑条可以调动画快慢和刻度点样式。采用 Obsidian Prism 维护的适配版（GPL-3.0，适配 Antigravity 2.35–2.38；原始实现源自 antigravity-codex-effort-slider，MIT），只调用 Antigravity 界面自己选模型的函数，不碰额度。「小组件」页可关；检测到 Obsidian Prism 或独立版滑条插件时自动让位。
+- **模型品牌图标**：给模型选择面板的每一行和输入框旁的模型按钮加品牌图标（Gemini / Claude / OpenAI / DeepSeek / 智谱），按当前档位着色（低档描边、中档填充、高档发光、超高紫晕、锁定挂锁）。来自 Obsidian Prism v1.0.8（GPL-3.0）；Antigravity 2.38 起官方自带图标，届时可在「小组件」页关掉。「小组件」页。
 - **内置桌宠**：站在窗口下边的 60fps 透明动画小人，跟着 agent 换动作（干活 / 审阅交替、完成、要你确认、出错），支持闲时自主左右漫步巡逻、拖动换位置、单击摸摸（连戳触发傲娇彩蛋）、双击展开用量卡片。不用调试端口、不用 Python。自带原创角色「紫发 JK 猫娘」全新精修重制的 18 段 60fps 透明动画（在插件文件夹的 `buddy\` 里，解压后就能用），也可以换成自己准备的文件夹，或者用你电脑上已有的素材（比如「星星猫娘」插件 antigravity-catgirl-pet 自带的那套）。「挂件」页。
 
 ## 工作原理
@@ -111,9 +114,11 @@ Google 的服务条款字面上不允许修改它的软件，装这个插件严�
 
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
-| 本项目（`install.cjs`、`autofix.ps1`、`*.cmd`、`test/`、`payload/` 下除 WebWallGL 以外的文件） | 本仓库 | [MIT](LICENSE) | 独立编写 |
+| 本项目（`install.cjs`、`autofix.ps1`、`*.cmd`、`test/`、`payload/` 下除注明文件外的文件） | 本仓库 | [GPL-3.0](LICENSE) | 独立编写。v0.14.0 起整体许可证由 MIT 变更为 GPL-3.0（原因见下面思考档位滑条一行） |
 | `payload/app/webwallgl.global.min.js` | [WebWallGL](https://github.com/oneincase/webwallgl)，作者 oneincase | MIT | WebWallGL 的构建文件，随本项目一起分发；许可证见 `payload/app/LICENSE.webwallgl.txt` |
-| `buddy/` 下的桌宠动画 | 本仓库 | [MIT](LICENSE) | 原创角色「紫发 JK 猫娘」，本项目自制，不来自任何第三方桌宠包 |
+| `payload/effort-slider.js`、`payload/effort-slider-i18n.js` | [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 的 `vendor/effort-slider/`（GPL-3.0，Copyright (C) 2026 RMvdesi；其原始实现源自 LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider，MIT） | GPL-3.0 | 思考档位滑条（模型选择面板里的「推理等级」滑条），采用 Prism 维护的适配版（适配 Antigravity 2.35–2.38），原样随本项目分发，未做修改。**因为合入了 GPL-3.0 代码，本项目整体许可证随之变更为 GPL-3.0** |
+| `payload/model-glyphs.js`、`payload/vial-core.js` | [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 的 `model-glyph-crystal.js`（v1.0.8 版）与 `vial-core.js`（GPL-3.0，Copyright (C) 2026 RMvdesi） | GPL-3.0 | 模型品牌图标（面板每行 + 输入框旁按钮）与用量试管的水面物理，原样随本项目分发；`model-glyphs.js` 末尾的「agywe 调度层」为本项目新写 |
+| `buddy/` 下的桌宠动画 | 本仓库 | MIT（原创素材，作者保留以任意许可证另行发布的权利） | 原创角色「紫发 JK 猫娘」，本项目自制，不来自任何第三方桌宠包 |
 | 功能思路 | [dsh-wallpaper-engine](https://github.com/elysia395/dsh-wallpaper-engine)，作者 elysia395 | MIT | 只参考了功能和交互思路，没有使用它的代码 |
 
 **本仓库不包含：**

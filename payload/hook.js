@@ -212,6 +212,8 @@ const DEFAULTS = {
   tbClear103: false,            // v0.10.3：原来选「跟随壁纸颜色」的，升级时换成「透明」一次（只换这一次）
   mig105: false,                // v0.10.5：弹窗默认不透明度从 0.8 提到 0.86（只改没动过的）
   zh: true,                     // v0.10.3 界面汉化（插件内置）
+  effortSlider: true,           // v0.14 思考档位滑块：模型选择面板里的「推理等级」拖动滑条（来自 antigravity-codex-effort-slider，MIT）
+  modelGlyphs: true,           // v0.14 模型品牌图标：面板每行 + 输入框旁按钮的品牌图标（来自 Obsidian Prism v1.0.8，GPL-3.0）
   cdpForPlugins: false,         // v0.10.7 打开本机调试端口，让猫猫桌宠这类插件能挂进界面（改了要重启 Antigravity）；v0.10.8 起新装默认关
   dialogOpacity: 0.55,          // v0.10.4 弹窗（设置页这类）的不透明度
   dialogBlur: 16,               // v0.10.6 弹窗的模糊（px）
@@ -1968,6 +1970,12 @@ try {
     let out = { safe: false };
     try { bootBegin(); out = { safe: safe.on, reason: safe.reason, fails: safe.fails }; } catch { out = { safe: false }; }
     finally { e.returnValue = out; }
+  });
+  ipcMain.on("agywe:zh-report", (_e, r) => {
+    try {
+      const p = path.join(cfgDir(), "zh-missing.json");
+      fs.writeFileSync(p, JSON.stringify({ at: new Date().toISOString(), ...(r || {}) }, null, 2), "utf8");
+    } catch { }
   });
   ipcMain.on("agywe:boot-ok", (e) => {
     try { hubs.add(e.sender); } catch { }

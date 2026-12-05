@@ -1,5 +1,17 @@
 # 更新记录
 
+## v0.14.0（思考档位滑条）
+
+- **模型选择面板里的「推理等级」滑条**（「小组件」页，默认开）：
+  - 在模型选择面板底部加一条可拖动的滑条，档位按当前模型实际支持的来（Off / Low / Medium / High / Extra / Max）；拖动、点击轨道或按方向键切档，**滑过档位立即生效**（不用等松手），菜单保持常开；
+  - 每个模型各自记住上次的档位，Orchestrator 规划器联动，单档位模型自动置灰锁定；右键滑条可以调动画快慢（快速吸附 / 直接跳档 / 完整物理动画）和刻度点样式；
+  - 来自 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 维护的适配版 `vendor/effort-slider/`（GPL-3.0，适配 Antigravity 2.35–2.38；原始实现源自 LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider，MIT），原样随插件分发（`payload/effort-slider.js` + `payload/effort-slider-i18n.js`，文件头部有完整声明），只调用 Antigravity 界面自己选模型的函数，不碰额度；**因合入 GPL-3.0 代码，本项目整体许可证由 MIT 变更为 GPL-3.0**；
+  - 这是本插件**唯一一处往 Antigravity 界面里插节点**的功能（滑条必须长在模型菜单里）：挂载 / 卸载完全可逆，插件总开关、一键隐藏（Ctrl+Alt+H）或「小组件」页关掉时立即卸载还原；Antigravity 更新后内部结构对不上时滑条静默消失，不影响其他功能；
+  - 与 Obsidian Prism、独立版滑条插件**双向礼貌让位**：检测到对方已经挂了滑条（或占用了全局实例）就不重复挂，对方卸载后下次配置变更时自动接回；
+  - **模型品牌图标**（「小组件」页，默认开）：给模型选择面板的每一行和输入框旁的模型按钮注入品牌图标（Gemini / Claude / OpenAI / DeepSeek / 智谱），按当前档位着色（低档描边、中档填充、高档发光、超高紫晕、锁定挂锁），浅色主题自动换色；来自 Obsidian Prism v1.0.8 的 `model-glyph-crystal.js`（GPL-3.0，Prism 最新版已随 Antigravity 2.38 官方图标上线而退役此注入，2.37.0 及更早没有官方图标所以采用 v1.0.8 实现），agywe 新写了调度层（`payload/model-glyphs.js` 末尾）接管生命周期；
+  - **用量试管**（「小组件」页「用量卡片」新增「试管」形态）：一根会晃的水试管挂在用量小组件上，水位就是当前对话的上下文占用比例（水面物理来自 Obsidian Prism 的 `vial-core.js`，GPL-3.0），agent 运行时冒泡、快满（≥85%）时进入告警色，Claude 模型自动换暖色；双击展开原有卡片看缓存命中 / 速度 / 额度明细；
+  - 界面汉化已排除滑条子树（`.ces-ag-section`）与图标（`.ag-cs-model-glyph`），档位文字和图标不会被二次翻译。
+
 ## v0.13.1（窗口拖动彻底根治 + 设置/快速切换/日志性能优化）
 
 - **窗口拖动与双击最大化彻底根治（双保险架构）**：

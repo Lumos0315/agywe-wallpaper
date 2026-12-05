@@ -689,7 +689,11 @@
       // v0.9 待办 / 便签
       if (Array.isArray(p.todos)) body.todos = p.todos.filter((x) => x && typeof x === "object").slice(0, 50).map((x) => ({ id: String(x.id || "").slice(0, 16) || Math.random().toString(16).slice(2, 10), text: String(x.text || "").slice(0, 200), done: !!x.done, at: Number(x.at) || Date.now() }));
       if (typeof p.note === "string") body.note = p.note.slice(0, 5000);
-      if (Object.keys(body).length) putCfg(body).then((c) => { cfg = c; toParent({ type: "agywe:config", config: publicCfg() }); try { bc && bc.postMessage({ type: "config" }); } catch { } }).catch((err) => saveFailed("小组件", err));
+      if (p.buddy && typeof p.buddy === "object" && !Array.isArray(p.buddy)) {
+        const b = sanitizeBuddyPatch(p.buddy);
+        if (Object.keys(b).length) body.buddy = b;
+      }
+      if (Object.keys(body).length) putCfg(body).then((c) => { cfg = c; toParent({ type: "agywe:config", config: publicCfg() }); try { bc && bc.postMessage({ type: "config" }); } catch { } }).catch((err) => saveFailed(Object.keys(body).length === 1 && body.buddy ? "桌宠设置" : "小组件", err));
     }
     else if (d.type === "agywe:save-pet-url") {
       // 在界面上点选的桌宠图片
@@ -715,6 +719,57 @@
     if (d.type === "who-effective") announce();
     if (d.type === "selftest") { try { bc.postMessage({ type: "selftest-wall", r: wallReport() }); } catch { } }
   };
+  // ---- v0.15 桌宠配置白名单清洗（供 agywe:save-cfg 持久化）----
+  function sanitizeBuddyPatch(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const out = {};
+    for (const k of ["on", "replaceDoll", "idle", "walk", "greet", "eyeTrack", "particles"]) {
+      if (typeof raw[k] === "boolean") out[k] = raw[k];
+    }
+    if (typeof raw.dir === "string") out.dir = raw.dir.slice(0, 500);
+    if (typeof raw.outfit === "string") out.outfit = raw.outfit.slice(0, 64);
+    if (["hybrid", "rig25d", "video"].includes(raw.engine)) out.engine = raw.engine;
+    if (typeof raw.size === "number" && Number.isFinite(raw.size)) out.size = Math.round(Math.min(420, Math.max(60, raw.size)));
+    if (typeof raw.height === "number" && Number.isFinite(raw.height)) out.height = Math.round(Math.min(600, Math.max(160, raw.height)));
+    if (typeof raw.physics === "number" && Number.isFinite(raw.physics)) out.physics = Math.min(2, Math.max(0, raw.physics));
+    if (typeof raw.stamp === "number" && Number.isFinite(raw.stamp)) out.stamp = raw.stamp;
+    if (raw.mixParts && typeof raw.mixParts === "object" && !Array.isArray(raw.mixParts)) {
+      const mp = {};
+      for (const k of ["legwear", "cloak", "headAcc"]) {
+        mp[k] = typeof raw.mixParts[k] === "string" ? raw.mixParts[k].slice(0, 80) : "";
+      }
+      out.mixParts = mp;
+    }
+    if (Array.isArray(raw.favorites)) {
+      out.favorites = [...new Set(raw.favorites.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 64)))].slice(0, 200);
+    }
+    if (Array.isArray(raw.customCombos)) {
+      out.customCombos = raw.customCombos
+        .filter((c) => c && typeof c === "object" && !Array.isArray(c))
+        .slice(0, 60)
+        .map((c) => ({
+          id: typeof c.id === "string" ? c.id.slice(0, 40) : "",
+          name: typeof c.name === "string" ? c.name.slice(0, 60) : "",
+          outfitId: typeof c.outfitId === "string" ? c.outfitId.slice(0, 64) : "",
+          mixParts: c.mixParts && typeof c.mixParts === "object" && !Array.isArray(c.mixParts)
+            ? {
+                legwear: typeof c.mixParts.legwear === "string" ? c.mixParts.legwear.slice(0, 80) : "",
+                cloak: typeof c.mixParts.cloak === "string" ? c.mixParts.cloak.slice(0, 80) : "",
+                headAcc: typeof c.mixParts.headAcc === "string" ? c.mixParts.headAcc.slice(0, 80) : ""
+              }
+            : { legwear: "", cloak: "", headAcc: "" }
+        }));
+    }
+    if (raw.autoOutfit && typeof raw.autoOutfit === "object" && !Array.isArray(raw.autoOutfit)) {
+      out.autoOutfit = {
+        mode: raw.autoOutfit.mode === "day-night" ? "day-night" : "off",
+        dayOutfit: typeof raw.autoOutfit.dayOutfit === "string" && raw.autoOutfit.dayOutfit ? raw.autoOutfit.dayOutfit.slice(0, 64) : "o001",
+        nightOutfit: typeof raw.autoOutfit.nightOutfit === "string" && raw.autoOutfit.nightOutfit ? raw.autoOutfit.nightOutfit.slice(0, 64) : "o008"
+      };
+    }
+    return out;
+  }
+
   // ---- v0.9 自检：设置页通过 BroadcastChannel 来问 ----
   function wallReport() {
     let gpu = "", webgl = 0;
