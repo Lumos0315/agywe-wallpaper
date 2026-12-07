@@ -1,5 +1,21 @@
 # 更新记录
 
+## v0.15.2（全界面通透毛玻璃修复：设置弹窗 / 推理滑杆 / 用量浮层 / 气泡与分区取色精调）
+
+- **全界面清透毛玻璃材质恢复（彻底消除纯白/不透明方块）**（`payload/preload-inject.js`）：
+  - 恢复 `normalizeGlass()` 对弹窗内部常规子容器的嵌套降级，并新增 `isIndependentSubFloat()` 识别独立二级弹出浮层；「常规设置」弹窗彻底恢复通透毛玻璃质感，不再出现整板不透明白砖；
+  - 清除「常规设置」左上角搜索区域实心白底块与深色壁纸下的白底白字选中胶囊（如「立即发送」「Enter」），统一改为与壁纸明暗匹配的毛玻璃胶囊与细边框；
+  - 修复深色壁纸下底部输入框 `bg-foreground` 圆形按钮反色成纯白圆的问题，并为 `.surface-composer-card` 输入框与 `.agy-user-bubble` 用户消息气泡优先保留独立毛玻璃材质（`blur(14px) saturate(1.25)`）与明暗配对字色。
+- **推理等级滑杆始终保持通透**（`payload/preload-inject.js`）：
+  - `decideEl()` 与 `scanGlassInner()` 跳过 `.ces-ag-section` / `.ces-set`，在 `Extra High` 档位下也保持完全通透底板（仅保留微弱紫光晕），彻底杜绝滑杆变纯白实心块。
+- **查看用量 / 额度池二级浮层清透毛玻璃防重影**（`payload/preload-inject.js`）：
+  - `updateOverlaps()` 兜底识别二级弹出浮层（如叠在模型选择菜单上的「查看用量」窗口），赋予高质感清透毛玻璃（`blur(28px) saturate(1.32)` + 自适应浅/深玻璃透明度）与配对字色，彻底隔绝下层文字重影且保留通透光影质感；
+  - 移除 `agywe-heavy-dialog` / `agywe-heavy-float` 强制重置文字为 `initial` 导致的深浅主题反色问题，确保弹窗与浮层内所有文字（含设置弹窗左侧导航栏）始终与玻璃底色保持高对比可读。
+- **壁纸真实视口裁切采样与场景画布优先取色**（`payload/app/wall.js`、`payload/preload-inject.js`）：
+  - `paletteFrom()` 按实际窗口宽高比执行 `cover` 居中裁切后再计算分区亮度，并将左侧边栏采样范围精准收窄至实际侧栏宽度；
+  - Wallpaper Engine 场景壁纸优先尝试从实时渲染画布取样，回退 `preview.jpg` 时自动协调侧边栏与主区字色避免构图偏差造成左右字色割裂；
+  - 同步优化只调字体模式下 `dimMode: "auto"` 的暗/亮蒙层方向与亮暗切换阈值，补全设置页漏翻句 `"Configure what the agent can do in local and remote conversations."`。
+
 ## v0.15.1（纯字体自适应清晰 + 消除顶栏黑框与白块 + 浮层重叠隔离 + 自动重装与汉化修复）
 
 - **纯字体与图标自适应清晰模式**（`payload/app/wall.js`、`payload/preload-inject.js`、`payload/hook.js`、`payload/app/settings.html`、`payload/app/settings.js`）：

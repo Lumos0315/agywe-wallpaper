@@ -224,7 +224,9 @@
     document.body.classList.toggle("fx-glow", cfg.agentFx === "glow");
     document.body.classList.toggle("busy", agents > 0);
     const mode = cfg.dimMode || "auto";
-    const lighten = mode === "lighten" || (mode === "auto" && darkText === true);
+    const fontOnly = cfg.autoContrast !== false && cfg.autoContrastMode !== "panel";
+    const palLight = !!(lastPal && isFinite(lastPal.lum) && lastPal.lum >= 128);
+    const lighten = mode === "lighten" || (mode === "auto" && (fontOnly ? palLight : darkText === true));
     dim.style.background = lighten ? "#fff" : "#000";
     for (const m of ["done", "attention", "error"]) document.body.classList.toggle("mood-" + m, mood === m && cfg.agentFx !== "none");
     const fm = typing ? (cfg.focusMode || "none") : "none";
@@ -482,7 +484,19 @@
   function paletteFrom(src) {
     const cv = document.createElement("canvas"); cv.width = 64; cv.height = 36;
     const c = cv.getContext("2d", { willReadFrequently: true });
-    c.drawImage(src, 0, 0, 64, 36);
+    // 按当前视口比例做 cover 居中裁切，确保分区亮度 100% 对应屏幕上实际可见区域
+    const sw = src.videoWidth || src.naturalWidth || src.width || 0;
+    const sh = src.videoHeight || src.naturalHeight || src.height || 0;
+    const vr = (window.innerWidth || 16) / Math.max(1, window.innerHeight || 9);
+    if (sw > 0 && sh > 0 && (!cfg || cfg.fit === "cover" || !cfg.fit)) {
+      const sr = sw / sh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (sr > vr) { cw = sh * vr; sx = (sw - cw) * 0.5; }
+      else if (sr < vr) { ch = sw / vr; sy = (sh - ch) * 0.5; }
+      c.drawImage(src, sx, sy, cw, ch, 0, 0, 64, 36);
+    } else {
+      c.drawImage(src, 0, 0, 64, 36);
+    }
     const d = c.getImageData(0, 0, 64, 36).data;
     const bins = new Map();
     const lums = [];
@@ -513,19 +527,26 @@
     lums.sort((a, b) => a - b);
     const pct = (q) => Math.round(lums[Math.min(lums.length - 1, Math.max(0, Math.floor(q * (lums.length - 1))))]);
     const regionLum = (x0, x1, y0, y1) => {
-      let s = 0, k = 0;
+      const vals = [];
+      let s = 0;
       for (let y = y0; y < y1; y++) {
         for (let x = x0; x < x1; x++) {
           const i = (y * 64 + x) * 4;
           if (d[i + 3] < 128) continue;
-          s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-          k++;
+          const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          s += l;
+          vals.push(l);
         }
       }
-      return k ? Math.round(s / k) : Math.round(lum / n);
+      if (!vals.length) return Math.round(lum / n);
+      vals.sort((a, b) => a - b);
+      const avg = s / vals.length;
+      const med = vals[Math.floor(vals.length * 0.5)];
+      return Math.round(avg * 0.5 + med * 0.5);
     };
     const mid = pct(0.5), lo = pct(0.1), hi = pct(0.9);
     // lo / hi：壁纸里偏暗 / 偏亮那 10% 的亮度；分区亮度供主区 / 顶栏 / 侧边栏独立自适应字色使用
+    // leftLum 对齐左侧边栏真实宽度（约 15.6%），避免串采主画面高光导致深色侧边栏误用黑字
     return {
       dominant: rgbHex(dom.c),
       accent: rgbHex((acc || dom).c),
@@ -536,20 +557,36 @@
       spread: Math.max(0, hi - lo),
       topLum: regionLum(0, 64, 0, 4),
       trLum: regionLum(46, 64, 0, 6),
-      leftLum: regionLum(0, 15, 3, 35),
-      mainLum: regionLum(14, 52, 4, 34)
+      leftLum: regionLum(0, 10, 3, 35),
+      mainLum: regionLum(13, 52, 4, 34)
     };
   }
   async function updatePalette(retry) {
     const seq = ++palSeq;
     if (!cur || !cur.layer) return;
     let src = null;
+    let fromPreview = false;
     try {
       if (cur.img) src = cur.img;
       else if (cur.video && cur.video.readyState >= 2 && cur.video.videoWidth) src = cur.video;
       else {
+        // 优先尝试对场景实时渲染画布取样，避免 preview.jpg 裁切构图与实际画面偏差导致局部字色错配
+        const cvEl = cur.layer && cur.layer.querySelector ? cur.layer.querySelector("canvas") : null;
+        if (cvEl && cvEl.width > 0 && cvEl.height > 0) {
+          try {
+            const livePal = paletteFrom(cvEl);
+            if (livePal && livePal.hi >= 8) {
+              if (seq !== palSeq) return;
+              lastPal = livePal;
+              applyLook();
+              toParent({ type: "agywe:palette", palette: livePal });
+              return;
+            }
+          } catch { }
+        }
         const it = cur.item;
         if (it && it.kind === "we" && it.preview) {
+          fromPreview = true;
           const im = new Image();
           im.src = "/we/" + it.id + "/" + String(it.preview).split("/").map(encodeURIComponent).join("/");
           await im.decode();
@@ -562,12 +599,13 @@
       }
       const pal = paletteFrom(src);
       if (!pal) return;
+      if (fromPreview) pal.fromPreview = true;
       // 视频片头或动态画面刚渲染时偶尔抓到全黑帧：延迟复采，避免自动对比度误判壁纸为纯黑
       if (pal.hi < 14 && (retry || 0) < 3 && cur && cur.video) {
         setTimeout(() => updatePalette((retry || 0) + 1), 1500);
       }
       lastPal = pal;
-      applyPalVars();
+      applyLook();
       toParent({ type: "agywe:palette", palette: pal });
     } catch (e) { console.warn("[agywe] 取色失败", e && e.message || e); }
   }
