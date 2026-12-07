@@ -343,7 +343,8 @@ const DEFAULTS = {
   petWheel: true,               // 在挂件上滚轮切换壁纸
   recent: [],                   // 最近用过的壁纸（快速切换面板用）
   // v0.8
-  autoContrast: true,           // 字看不清时自动把背板调厚（只会比设定更厚）
+  autoContrast: true,           // 自动保证字看得清
+  autoContrastMode: "font",     // font = 只调字体与图标（背板不变暗不模糊） | panel = 自动调厚背板
   contrastTarget: 4.5,          // 目标对比度 3 / 4.5 / 7
   battery: { mode: "fps", fps: 15 },   // 用电池时：fps 降帧率 | pause 暂停 | none 不变
   flashOnDone: true,            // Antigravity 不在前台时，完成 / 需要确认 / 出错让任务栏图标闪
@@ -380,7 +381,7 @@ const DEFAULTS = {
 
 const LOOK_KEYS = ["themeFollow", "themeStrength", "themeAccent", "miniPlayer", "miniHideIdle", "typeFx", "typeShake", "typeCombo", "sfx", "petIdle", "petWheel", "agentMood", "moodText", "focusMode", "focusStrength", "focusDelay", "avatarsOn", "avatarUserText", "avatarSize", "avatarShape", "glass", "panelOpacity", "bubbleOpacity", "contentOpacity", "transition", "transitionSec", "parallax", "blur", "dim", "dimMode", "textShadow", "textHalo", "haloColor", "glassBorder", "glassTintOn", "glassTint",
   "glassForce", "glassExclude", "font", "fit", "agentFx", "clickFx", "trailFx", "fxColor", "fxRainbow", "transparentTitleBar", "titleBarMode", "showButton", "zh", "zhExtra", "cdpForPlugins", "dialogOpacity", "dialogBlur", "floatOpacity", "floatBlur", "composerRing",
-  "autoContrast", "contrastTarget", "agentTimer", "flashOnDone", "clock", "typeFxCode", "wallFx", "petPat", "doneConfetti", "jumpBtns", "charCount"];
+  "autoContrast", "autoContrastMode", "contrastTarget", "agentTimer", "flashOnDone", "clock", "typeFxCode", "wallFx", "petPat", "doneConfetti", "jumpBtns", "charCount"];
 
 let configPath = null;
 let config = null;
@@ -1632,8 +1633,13 @@ try {
       const ok = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ""));
       if (!ok(pal.accent) || !ok(pal.dominant)) return;
       const cur = loadConfig().palette || {};
-      if (cur.accent === pal.accent && cur.dominant === pal.dominant) return;
-      saveConfig({ palette: { accent: pal.accent, dominant: pal.dominant, dark: !!pal.dark } }).catch(() => { });
+      const lum = Number.isFinite(Number(pal.lum)) ? Math.round(Number(pal.lum)) : cur.lum;
+      if (cur.accent === pal.accent && cur.dominant === pal.dominant && cur.lum === lum && cur.mainLum === pal.mainLum) return;
+      const next = { accent: pal.accent, dominant: pal.dominant, dark: !!pal.dark };
+      for (const k of ["lum", "lo", "hi", "mid", "spread", "topLum", "trLum", "leftLum", "mainLum"]) {
+        if (Number.isFinite(Number(pal[k]))) next[k] = Math.round(Number(pal[k]));
+      }
+      saveConfig({ palette: next }).catch(() => { });
     } catch { }
   });
 } catch (e) { warn("v0.7 ipc failed", e); }
@@ -1673,6 +1679,16 @@ function syncAutoFix() {
   });
 }
 let updatePending = false;
+let watcherSpawned = false;
+function hasPendingInstaller() {
+  try {
+    const la = process.env.LOCALAPPDATA;
+    if (!la) return false;
+    const pend = path.join(la, "antigravity-updater", "pending");
+    if (!fs.existsSync(pend)) return false;
+    return fs.readdirSync(pend).some((n) => /\.exe$/i.test(n));
+  } catch { return false; }
+}
 function watchUpdater() {
   try { electron.autoUpdater.on("before-quit-for-update", () => { updatePending = true; diagWrite("[autofix] before-quit-for-update"); }); } catch { }
   try {
@@ -1683,22 +1699,35 @@ function watchUpdater() {
 function spawnWatcher(mode) {
   const ps1 = autofixScript();
   if (process.platform !== "win32" || !ps1 || !fs.existsSync(ps1)) return;
+  if (mode === "update" && watcherSpawned) return;
+  if (mode === "update") watcherSpawned = true;
+  const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
   try {
-    const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+    const psCmd = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${ps1}" -Mode ${mode}`;
+    const wmiScript = `$c=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(psCmd, "utf8").toString("base64")}')); $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$c}; exit $r.ReturnValue`;
+    require("child_process").execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-Command", wmiScript],
+      { windowsHide: true, timeout: 2500, env, stdio: "ignore" });
+    diagWrite(`[autofix] 已通过独立进程启动更新守候（${mode}）`);
+    return;
+  } catch (e) { diagWrite(`[autofix] WMI 拉起失败，回退 detached spawn：${e && e.message || e}`); }
+  try {
     const child = require("child_process").spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", ps1, "-Mode", mode],
       { detached: true, stdio: "ignore", windowsHide: true, env, cwd: PLUGIN_DIR });
     child.unref();
     diagWrite(`[autofix] 已启动更新守候（pid ${child.pid}）`);
   } catch (e) { warn("spawn autofix failed", e); }
 }
+function checkSpawnUpdateWatcher() {
+  try {
+    let pending = updatePending;
+    try { const { autoUpdater } = require("electron-updater"); if (autoUpdater && autoUpdater.quitAndInstallCalled) pending = true; } catch { }
+    if (!pending && hasPendingInstaller()) pending = true;
+    if (pending && loadConfig().autoFix) spawnWatcher("update");
+  } catch { }
+}
 try {
-  app.on("will-quit", () => {
-    try {
-      let pending = updatePending;
-      try { const { autoUpdater } = require("electron-updater"); if (autoUpdater && autoUpdater.quitAndInstallCalled) pending = true; } catch { }
-      if (pending && loadConfig().autoFix) spawnWatcher("update");
-    } catch { }
-  });
+  app.on("before-quit", checkSpawnUpdateWatcher);
+  app.on("will-quit", checkSpawnUpdateWatcher);
 } catch { }
 function autofixInfo() {
   const out = { on: !!loadConfig().autoFix, last: [] };
@@ -2536,7 +2565,7 @@ app.whenReady().then(() => {
     setTimeout(startNowPlaying, 1500);
     setTimeout(syncAutoFix, 4000);
     setTimeout(rememberExePath, 3000);
-    setTimeout(watchUpdater, 6000);
+    watchUpdater();
     installPower();
     setTimeout(scanHotkeyConflicts, 9000);
     setTimeout(() => { loadFuses().catch(() => { }); }, 25000);

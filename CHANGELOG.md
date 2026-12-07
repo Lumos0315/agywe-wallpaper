@@ -1,5 +1,24 @@
 # 更新记录
 
+## v0.15.1（纯字体自适应清晰 + 消除顶栏黑框与白块 + 浮层重叠隔离 + 自动重装与汉化修复）
+
+- **纯字体与图标自适应清晰模式**（`payload/app/wall.js`、`payload/preload-inject.js`、`payload/hook.js`、`payload/app/settings.html`、`payload/app/settings.js`）：
+  - 新增 `autoContrastMode: "font"`（默认「只调字体与图标，背板不变暗不模糊」），同时在设置页保留「自动调厚背板」选项可随时切换；
+  - 升级壁纸分区亮度采样（主阅读区、顶栏/右上角按钮区、左侧边栏区与明暗反差跨度），浅色壁纸自动切换清晰深炭黑字与极轻柔白轮廓，深色壁纸切换纯净亮白字与轻柔黑微影，穿透 Antigravity 内层 `.dark` 与 `[data-agy-theme]` 语义变量且侧边栏/顶栏独立适配；
+  - 在保持整个大背板原透明度与模糊度不变的前提下，为输入框卡片（`.surface-composer-card`）和用户消息气泡（`.agy-user-bubble`）提供与壁纸明暗一致的轻盈玻璃气泡配对（浅色壁纸浅白玻璃配深黑字，深色壁纸暗色玻璃配纯白字）。
+- **消除 Antigravity 2.35+ 右上角窗口按钮纯黑框与设置页搜索框白块**：
+  - 针对 Windows 自绘窗口控制按钮背后 `96×30px` 的 `bg-[var(--shell-canvas)]` 占位底垫增加 CSS 透明兜底与 `scanGlassInner()` 采样识别（保持无模糊、不破坏窗口拖动）；
+  - 修复设置弹窗内 `.bg-sidebar-muted` 搜索区白块，并避免覆盖背景色变量。
+- **双层浮层 / 气泡重叠自动防重影**：
+  - `normalizeGlass()` 不再将嵌套浮层降级为 `inner`，并新增轻量级 `updateOverlaps()` 检测互相重叠的浮层/弹窗（如「用量」悬浮卡片叠在「模型选择」菜单上），仅在重叠时为上层启用高清晰磨砂隔离层，单层浮层与大背板仍保持清透。
+- **毛玻璃刷新提速**：
+  - 移除全局按钮 SVG 的 GPU `filter: drop-shadow` 与重型多重 `:not([class*="..."])` 选择器，改用轻量容器级 CSS 变量继承；提升快速通道单帧处理上限（600 → 1500）并缩短急扫延迟（600ms → 100ms）。
+- **中文翻译修复**：
+  - 修正 `Worked/Working/Thought/Thinking for ...` 进行/完成时态与时长单位翻译，拆分一刀切的英文欢迎语，去掉生硬的「开关 XXX」拼接，补全 Antigravity 2.38.0 高频界面词条（应用菜单、搜索设置、深浅色模式、`See all (N)`、`Show N More`、模型括号档位、子 Agent 计数、文件打开/移除/关闭按钮等），并收窄未翻文本采集过滤避免对话正文污染。
+- **更新后自动重装（`autofix`）修复**：
+  - `hook.js` 启动后立即挂载更新监听，同时在 `before-quit` / `will-quit` 检测待装更新包并通过 WMI 独立进程树拉起 `autofix.ps1 -Mode update`（带 detached spawn 回退），避免被更新器连带结束；
+  - `autofix.ps1` 优先使用系统 `node` 运行安装器（无则回退 `ELECTRON_RUN_AS_NODE=1`）、以 UTF-8 BOM 保存，并新增 `-Mode check` 零打扰静默巡检模式。
+
 ## v0.15.0（自动更新检查 + 安装器与运行时健壮性修复）
 
 - **新增只读的自动更新检查**（`payload/update.js`）：启动 30 秒后、以及手动触发时，

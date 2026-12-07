@@ -120,12 +120,20 @@ function DoInstall {
     if ($fcode -eq 2) { Log ("安全开关：" + (($fo -replace "\r?\n", " ").Trim())); return "nonode" }
     if ($fcode -eq 3) { Log ("安全开关：" + (($fo -replace "\r?\n", " ").Trim())); return "integrity" }
   }
-  $old = $env:ELECTRON_RUN_AS_NODE
-  $env:ELECTRON_RUN_AS_NODE = "1"
+  $nodeExe = $null
+  $cmdNode = Get-Command node -ErrorAction SilentlyContinue
+  if ($cmdNode -and $cmdNode.Source) { $nodeExe = $cmdNode.Source }
   $out = ""
-  try { $out = (& $Exe (Join-Path $Dir "install.cjs") install --exe $Exe 2>&1 | Out-String) }
-  catch { $out = "运行安装器失败：" + $_.Exception.Message }
-  finally { if ($null -eq $old) { Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue } else { $env:ELECTRON_RUN_AS_NODE = $old } }
+  if ($nodeExe) {
+    try { $out = (& $nodeExe (Join-Path $Dir "install.cjs") install --exe $Exe 2>&1 | Out-String) }
+    catch { $out = "运行安装器失败：" + $_.Exception.Message }
+  } else {
+    $old = $env:ELECTRON_RUN_AS_NODE
+    $env:ELECTRON_RUN_AS_NODE = "1"
+    try { $out = (& $Exe (Join-Path $Dir "install.cjs") install --exe $Exe 2>&1 | Out-String) }
+    catch { $out = "运行安装器失败：" + $_.Exception.Message }
+    finally { if ($null -eq $old) { Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue } else { $env:ELECTRON_RUN_AS_NODE = $old } }
+  }
   $code = $LASTEXITCODE
   Log ("安装器退出码 " + $code + "：" + (($out -replace "\r?\n", " | ").Trim()))
   if ($code -eq 0 -and (MarkState) -eq "yes") { return "ok" }
@@ -143,7 +151,7 @@ function RestartFix {
   while ((AgProcs).Count -gt 0 -and ((Get-Date) - $t).TotalSeconds -lt 15) { Start-Sleep -Milliseconds 500 }
   Start-Sleep -Seconds 1
   $r = DoInstall
-  try { Start-Process -FilePath $Exe } catch { Log ("重新打开 Antigravity 失败：" + $_.Exception.Message) }
+  try { Start-Process -FilePath $Exe -WorkingDirectory $AgDir } catch { Log ("重新打开 Antigravity 失败：" + $_.Exception.Message) }
   return $r
 }
 
@@ -166,7 +174,7 @@ function HandleMissing {
   if (-not (WaitStable 600)) { Log "等更新装完超时"; return }
   if ((MarkState) -eq "yes") { Log "插件已经在了"; return }
   if ((AgProcs).Count -gt 0) {
-    if ($AllowRestart -and $Mode -eq "update" -and (RecentlyStarted)) { Report (RestartFix) "restart"; return }
+    if ($AllowRestart -and ($Mode -eq "update" -or $Mode -eq "logon" -or $Mode -eq "check") -and (RecentlyStarted)) { Report (RestartFix) "restart"; return }
     Log "插件丢了，Antigravity 还开着，等它退出"
     Toast "Antigravity 更新后壁纸插件失效了" "退出 Antigravity（托盘图标 → 退出）后会自动装回，下次打开就恢复。"
     while ((AgProcs).Count -gt 0) { Start-Sleep -Seconds 5 }
@@ -187,13 +195,19 @@ if ($Mode -eq "update") {
     Start-Sleep -Seconds 3
   }
   if (-not $seen) { Log "10 分钟内程序包没被换掉，结束守候" }
+} elseif ($Mode -eq "check") {
+  $m = MarkState
+  if ($m -eq "no") {
+    Log "巡检发现插件丢失，准备自动装回"
+    HandleMissing
+  }
 } else {
   Start-Sleep -Seconds 20
   $m = MarkState
   Log ("开机检查：" + $m)
   if ($m -eq "no") { HandleMissing }
 }
-if ($Mode -ne "update") {
+if ($Mode -eq "logon") {
   $gu = Join-Path $Dir "github-update.ps1"
   if (Test-Path $gu) {
     try {

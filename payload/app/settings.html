@@ -77,7 +77,7 @@
       <div class="row"><label>面板不透明度</label><input type="range" min="0" max="1" step="0.01" data-k="panelOpacity"><output></output></div>
       <div class="row"><label>对话区背板</label><input type="range" min="0" max="0.9" step="0.01" data-k="contentOpacity"><output></output><small>对话 / 工作区整块垫一层磨砂，字压在花哨的壁纸上看不清就调高</small></div>
       <div class="row"><label>气泡 / 卡片</label><input type="range" min="0" max="1" step="0.01" data-k="bubbleOpacity"><output></output><small>对话气泡、按钮这类小块的最低不透明度，太透看不清字就调高</small></div>
-      <div class="row"><label>自动保证字看得清</label><label class="switch"><input type="checkbox" data-k="autoContrast"><span></span></label><select data-k="contrastTarget" data-num="1"><option value="3">宽松（3:1）</option><option value="4.5">标准（4.5:1）</option><option value="7">严格（7:1）</option></select><small>按壁纸的明暗自动把背板调厚；只会比上面三个滑块更厚，不会更薄</small></div>
+      <div class="row"><label>自动保证字看得清</label><label class="switch"><input type="checkbox" data-k="autoContrast"><span></span></label><select data-k="autoContrastMode"><option value="font">只调字体与图标（背板不变暗不模糊）</option><option value="panel">自动调厚背板</option></select><select data-k="contrastTarget" data-num="1"><option value="3">宽松（3:1）</option><option value="4.5">标准（4.5:1）</option><option value="7">严格（7:1）</option></select><small>「只调字体与图标」按壁纸各区域明暗自动切深浅字色与轮廓，绝不把背板调暗或加糊</small></div>
       <div class="row tight"><label></label><small id="contrastInfo" class="muted"></small></div>
       <div class="row"><label>模糊强度</label><input type="range" min="0" max="40" step="1" data-k="blur"><output></output></div>
       <div class="row"><label>面板描边</label><label class="switch"><input type="checkbox" data-k="glassBorder"><span></span></label><small>面板边缘一圈细高光</small></div>
@@ -102,7 +102,7 @@
       <div class="row"><label>文字描边</label><label class="switch"><input type="checkbox" data-k="textShadow"><span></span></label>
         <select data-k="haloColor"><option value="auto">自动（和文字反色）</option><option value="light">白色</option><option value="dark">黑色</option></select><small>字看不清时打开</small></div>
       <div class="row"><label>描边强度</label><input type="range" min="0" max="1" step="0.01" data-k="textHalo"><output></output></div>
-      <div class="row"><label>文字清晰度增强</label><label class="switch"><input type="checkbox" data-k="textBoost"><span></span></label><small>提高思考过程、次要灰字和展开侧边栏的对比度与护眼底衬，避免在亮色/复杂壁纸上太淡或白字看不清</small></div>
+      <div class="row"><label>文字清晰度增强</label><label class="switch"><input type="checkbox" data-k="textBoost"><span></span></label><small>提高思考过程、次要灰字和展开侧边栏的可读性（在「只调字体与图标」模式下不会加暗背板）</small></div>
       <div class="row"><label>界面字体</label><input type="text" data-k="font" placeholder="留空 = 默认；例如 &quot;HarmonyOS Sans SC&quot;, &quot;Microsoft YaHei UI&quot;" class="wide"></div>
       <div class="row"><label>切换动画</label>
         <select data-k="transition"><option value="fade">淡入淡出</option><option value="zoom">缩放</option><option value="blur">模糊过渡</option><option value="slide">滑入</option><option value="none">无</option></select>

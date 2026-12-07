@@ -1222,8 +1222,12 @@
   // ---------------- v0.8 自动对比度 ----------------
   function renderContrast(c) {
     const el = $("#contrastInfo"); if (!el) return;
-    if (cfg && cfg.autoContrast === false) { el.textContent = "已关闭：完全按上面三个滑块来。"; return; }
+    if (cfg && cfg.autoContrast === false) { el.textContent = "已关闭：完全按上面三个滑块与主题原色来。"; return; }
     if (!c || !c.on || c.content == null) { el.textContent = "等壁纸取完颜色就会算（换一张壁纸，或者稍等几秒再打开这一页）。"; return; }
+    if (c.mode === "font") {
+      el.textContent = `只调字体模式：主区${c.mainDark ? "深色字" : "浅色字"}（亮度 ${c.mainLum ?? "-"}），顶栏${c.topDark ? "深色图标" : "浅色图标"}（亮度 ${c.topLum ?? "-"}），背板保持原透明度与模糊度不变。`;
+      return;
+    }
     const f = (x) => Number(x).toFixed(2);
     const b = c.base || {};
     if (!c.need) { el.textContent = `当前壁纸下字够清楚（对话区大约 ${Number(c.ratio).toFixed(1)}:1，目标 ${c.target}:1），没有额外调厚。`; return; }
@@ -1256,7 +1260,7 @@
   };
   const askContrast = () => { try { link.post({ type: "agywe:want-contrast" }); } catch { } };
   $$("nav button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab === "look") askContrast(); }));
-  $$('[data-k="autoContrast"], [data-k="contrastTarget"], [data-k="panelOpacity"], [data-k="contentOpacity"], [data-k="bubbleOpacity"], [data-k="dim"]').forEach((el) => el.addEventListener("change", () => setTimeout(askContrast, 450)));
+  $$('[data-k="autoContrast"], [data-k="autoContrastMode"], [data-k="contrastTarget"], [data-k="panelOpacity"], [data-k="contentOpacity"], [data-k="bubbleOpacity"], [data-k="dim"]').forEach((el) => el.addEventListener("change", () => setTimeout(askContrast, 450)));
 
   // ---------------- v0.8 换装 ----------------
   const OUT_MAX = 30;

@@ -120,6 +120,8 @@
     const CSS = `
 html.agywe-on, html.agywe-on body { background: transparent !important; background-color: transparent !important; }
 html.agywe-on [data-agywe-glass="clear"] { background-color: transparent !important; background-image: none !important; }
+/* v0.15.1：Antigravity 2.35+ 窗口右上角自绘按钮底垫（96x30 bg-[var(--shell-canvas)]），消除纯黑框 */
+html.agywe-glasson [class*="bg-[var(--shell-canvas)]"]:not([data-agywe-glass]) { background-color: transparent !important; background-image: none !important; }
 /* v0.10.2：图标按钮（切换侧边栏这类）悬停 / 按下 / 展开时原本是一块实色方块，改成半透明 */
 html.agywe-glasson .agy-button[class*="agy-button-icon"]:is(:hover, :active, [aria-pressed="true"], [aria-expanded="true"], [aria-selected="true"], [aria-checked="true"], [data-state="open"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-active="true"], [data-selected="true"]):not([data-agywe-glass]) { background-color: rgba(255,255,255,.13) !important; background-image: none !important; }
 html.agywe-glasson.agywe-darktext .agy-button[class*="agy-button-icon"]:is(:hover, :active, [aria-pressed="true"], [aria-expanded="true"], [aria-selected="true"], [aria-checked="true"], [data-state="open"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-active="true"], [data-selected="true"]):not([data-agywe-glass]) { background-color: rgba(0,0,0,.10) !important; }
@@ -145,7 +147,7 @@ html.agywe-on [data-agywe-draghost] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-html.agywe-on [data-agywe-glass="field"] { background-color: rgba(var(--agywe-c, 20,20,20), calc(var(--agywe-alpha, .55) * 1.2)) !important; }
+html.agywe-on [data-agywe-glass="field"] { background-color: rgba(var(--agywe-field-c, var(--agywe-c, 20,20,20)), var(--agywe-field-a, calc(var(--agywe-alpha, .55) * 1.2))) !important; }
 html.agywe-on [data-agywe-glass="inner"] {
   background-color: rgba(var(--agywe-c, 20,20,20), calc(var(--agywe-alpha, .55) * .6)) !important;
   background-image: none !important;
@@ -186,21 +188,163 @@ html.agywe-on.agywe-readfix.agywe-darktext :is(.text-muted-foreground, [class*="
 html.agywe-on.agywe-readfix :is([class*="thought" i], [class*="reasoning" i], [data-thought], [data-thinking]):not([disabled]) {
   opacity: .94 !important;
 }
-html.agywe-on.agywe-readfix.agywe-glasson :is([class*="thought" i][class*="prose"], [class*="thought" i][class*="markdown"], [class*="reasoning" i][class*="prose"], [data-thought] :is([class*="prose"], [class*="markdown"]), details[open] > :not(summary)) {
+html.agywe-on.agywe-readfix.agywe-glasson:not(.agywe-fontfix) :is([class*="thought" i][class*="prose"], [class*="thought" i][class*="markdown"], [class*="reasoning" i][class*="prose"], [data-thought] :is([class*="prose"], [class*="markdown"]), details[open] > :not(summary)) {
   background-color: rgba(var(--agywe-c, 18,20,28), var(--agywe-thought-a, .42)) !important;
   border-radius: 10px;
   padding: 6px 10px;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
 }
-html.agywe-on.agywe-readfix.agywe-glasson.agywe-darktext :is([class*="thought" i][class*="prose"], [class*="thought" i][class*="markdown"], [class*="reasoning" i][class*="prose"], [data-thought] :is([class*="prose"], [class*="markdown"]), details[open] > :not(summary)) {
+html.agywe-on.agywe-readfix.agywe-glasson.agywe-darktext:not(.agywe-fontfix) :is([class*="thought" i][class*="prose"], [class*="thought" i][class*="markdown"], [class*="reasoning" i][class*="prose"], [data-thought] :is([class*="prose"], [class*="markdown"]), details[open] > :not(summary)) {
   background-color: rgba(250, 251, 254, var(--agywe-thought-a, .56)) !important;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
 }
-/* 展开侧边栏与侧边栏列表项：深色主题保底可读底衬+锐利阴影；浅色主题防止白字错配 */
-html.agywe-on.agywe-readfix.agywe-glasson .bg-sidebar[data-agywe-glass="panel"],
-html.agywe-on.agywe-readfix.agywe-glasson [aria-label*="侧边栏"][data-agywe-glass="panel"],
-html.agywe-on.agywe-readfix.agywe-glasson [aria-label*="sidebar" i][data-agywe-glass="panel"] {
+/* 展开侧边栏与侧边栏列表项：仅在非 fontfix 模式下加保底底衬 */
+html.agywe-on.agywe-readfix.agywe-glasson:not(.agywe-fontfix) .bg-sidebar[data-agywe-glass="panel"],
+html.agywe-on.agywe-readfix.agywe-glasson:not(.agywe-fontfix) [aria-label*="侧边栏"][data-agywe-glass="panel"],
+html.agywe-on.agywe-readfix.agywe-glasson:not(.agywe-fontfix) [aria-label*="sidebar" i][data-agywe-glass="panel"] {
   background-color: rgba(var(--agywe-c, 18,20,28), var(--agywe-sidebar-a, max(var(--agywe-alpha, .55), .36))) !important;
+}
+/* ---- v0.15.4 轻量级纯字体自适应：浅色壁纸清晰深黑字，深色壁纸纯亮白字；零 SVG filter、零重选择器、零背板变暗 ---- */
+html.agywe-on.agywe-fontfix,
+html.agywe-on.agywe-fontfix body,
+html.agywe-on.agywe-fontfix .dark,
+html.agywe-on.agywe-fontfix [data-agy-theme],
+html.agywe-on.agywe-fontfix .agy-shell {
+  --foreground: var(--agywe-fg) !important;
+  --color-foreground: var(--agywe-fg) !important;
+  --card-foreground: var(--agywe-fg) !important;
+  --color-card-foreground: var(--agywe-fg) !important;
+  --popover-foreground: var(--agywe-fg) !important;
+  --color-popover-foreground: var(--agywe-fg) !important;
+  --accent-foreground: var(--agywe-fg) !important;
+  --color-accent-foreground: var(--agywe-fg) !important;
+  --secondary-foreground: var(--agywe-fg-sub) !important;
+  --color-secondary-foreground: var(--agywe-fg-sub) !important;
+  --muted-foreground: var(--agywe-fg-muted) !important;
+  --color-muted-foreground: var(--agywe-fg-muted) !important;
+  --sidebar-foreground: var(--agywe-side-fg) !important;
+  --color-sidebar-foreground: var(--agywe-side-fg) !important;
+  --text-primary: var(--agywe-fg) !important;
+  --text-secondary: var(--agywe-fg-sub) !important;
+  --text-muted: var(--agywe-fg-muted) !important;
+  --tw-prose-body: var(--agywe-fg) !important;
+  --tw-prose-headings: var(--agywe-fg) !important;
+  --tw-prose-bold: var(--agywe-fg) !important;
+  --tw-prose-lead: var(--agywe-fg-sub) !important;
+  --tw-prose-counters: var(--agywe-fg-muted) !important;
+  --tw-prose-bullets: var(--agywe-fg-muted) !important;
+  --tw-prose-quotes: var(--agywe-fg-sub) !important;
+}
+html.agywe-on.agywe-fontfix body,
+html.agywe-on.agywe-fontfix .agy-shell {
+  color: var(--agywe-fg) !important;
+  text-shadow: var(--agywe-fg-shadow);
+}
+html.agywe-on.agywe-fontfix .text-foreground,
+html.agywe-on.agywe-fontfix .prose { color: var(--agywe-fg) !important; }
+html.agywe-on.agywe-fontfix .text-secondary-foreground { color: var(--agywe-fg-sub) !important; }
+html.agywe-on.agywe-fontfix .text-muted-foreground { color: var(--agywe-fg-muted) !important; }
+html.agywe-on.agywe-fontfix :is(textarea, input)::placeholder { color: var(--agywe-fg-muted) !important; opacity: .82; }
+html.agywe-on.agywe-fontfix :is(.monaco-editor, .xterm, .cm-editor, pre, #agywe-settings, #agywe-pet, #agywe-dock, #agywe-menu, #agywe-toast) {
+  text-shadow: none;
+}
+/* 用户消息气泡与当前壁纸明暗、输入框风格完全匹配（浅色壁纸：浅白玻璃+深黑字；深色壁纸：深色玻璃+纯白字） */
+html.agywe-on.agywe-fontfix .agy-user-bubble {
+  --agywe-fg: var(--agywe-ub-fg, var(--agywe-fg));
+  --foreground: var(--agywe-ub-fg, var(--agywe-fg)) !important;
+  --color-foreground: var(--agywe-ub-fg, var(--agywe-fg)) !important;
+  color: var(--agywe-ub-fg, var(--agywe-fg)) !important;
+  text-shadow: none !important;
+  box-shadow: inset 0 0 0 1px var(--agywe-bubble-ring, rgba(255,255,255,.18)) !important;
+}
+/* 顶栏与右上角窗口按钮：容器级继承，零 GPU filter */
+html.agywe-on.agywe-fontfix :is(.agy-shell > .shrink-0.flex, div.fixed.top-0.right-0, [class*="@container/titlebar"]) {
+  --agywe-fg: var(--agywe-top-fg);
+  --agywe-fg-sub: var(--agywe-top-fg);
+  --agywe-fg-muted: var(--agywe-top-fg);
+  --foreground: var(--agywe-top-fg) !important;
+  --color-foreground: var(--agywe-top-fg) !important;
+  --secondary-foreground: var(--agywe-top-fg) !important;
+  --color-secondary-foreground: var(--agywe-top-fg) !important;
+  color: var(--agywe-top-fg) !important;
+  text-shadow: var(--agywe-top-shadow) !important;
+}
+/* 左侧边栏：容器级局部重定义变量（不再全树遍历子标签，零卡顿） */
+html.agywe-on.agywe-fontfix .bg-sidebar {
+  --agywe-fg: var(--agywe-side-fg);
+  --agywe-fg-sub: var(--agywe-side-sub);
+  --agywe-fg-muted: var(--agywe-side-muted);
+  --foreground: var(--agywe-side-fg) !important;
+  --color-foreground: var(--agywe-side-fg) !important;
+  --sidebar-foreground: var(--agywe-side-fg) !important;
+  --color-sidebar-foreground: var(--agywe-side-fg) !important;
+  --secondary-foreground: var(--agywe-side-sub) !important;
+  --color-secondary-foreground: var(--agywe-side-sub) !important;
+  --muted-foreground: var(--agywe-side-muted) !important;
+  --color-muted-foreground: var(--agywe-side-muted) !important;
+  color: var(--agywe-side-fg) !important;
+  text-shadow: var(--agywe-side-shadow) !important;
+}
+/* 设置弹窗内侧栏搜索区透明兜底，避免浅色主题下出现纯白方块 */
+html.agywe-on.agywe-glasson .agy-dialog .bg-sidebar-muted:not([data-agywe-glass]) {
+  background-color: rgba(var(--agywe-c, 24,27,36), .22) !important;
+}
+/* 双层浮层 / 气泡重叠隔离层：只在两个浮层实际重叠时激活，彻底隔绝下层文字重影 */
+html.agywe-on.agywe-glasson [data-agywe-overlap="1"] {
+  --agywe-ov-c: 20,22,30;
+  --agywe-ov-a: max(var(--agywe-float, .55), .86);
+  --agywe-ov-blur: max(var(--agywe-fblur, 16px), 24px);
+  box-shadow: 0 14px 40px rgba(0,0,0,.50), inset 0 0 0 1px rgba(255,255,255,.18) !important;
+}
+html.agywe-on.agywe-glasson.agywe-darktext [data-agywe-overlap="1"] {
+  --agywe-ov-c: 248,249,252;
+  --agywe-ov-a: max(var(--agywe-float, .55), .90);
+  box-shadow: 0 14px 40px rgba(0,0,0,.20), inset 0 0 0 1px rgba(0,0,0,.12) !important;
+}
+html.agywe-on.agywe-fontfix [data-agywe-overlap="1"] {
+  --agywe-fg: #f4f7ff;
+  --agywe-fg-sub: #e0e8f6;
+  --agywe-fg-muted: #c4d0e6;
+  --foreground: #f4f7ff !important;
+  --color-foreground: #f4f7ff !important;
+  --secondary-foreground: #e0e8f6 !important;
+  --color-secondary-foreground: #e0e8f6 !important;
+  --muted-foreground: #c4d0e6 !important;
+  --color-muted-foreground: #c4d0e6 !important;
+  color: #f4f7ff !important;
+  text-shadow: none !important;
+}
+html.agywe-on.agywe-fontfix.agywe-darktext [data-agywe-overlap="1"] {
+  --agywe-fg: #1b202b;
+  --agywe-fg-sub: #2f3747;
+  --agywe-fg-muted: #465066;
+  --foreground: #1b202b !important;
+  --color-foreground: #1b202b !important;
+  --secondary-foreground: #2f3747 !important;
+  --color-secondary-foreground: #2f3747 !important;
+  --muted-foreground: #465066 !important;
+  --color-muted-foreground: #465066 !important;
+  color: #1b202b !important;
+  text-shadow: none !important;
+}
+html.agywe-on.agywe-fontfix.agywe-heavy-dialog [data-agywe-glass="dialog"],
+html.agywe-on.agywe-fontfix.agywe-heavy-float [data-agywe-glass="float"] {
+  --foreground: initial !important; --color-foreground: initial !important; --card-foreground: initial !important; --popover-foreground: initial !important;
+  --secondary-foreground: initial !important; --muted-foreground: initial !important; --color-muted-foreground: initial !important;
+  color: initial !important; text-shadow: none !important;
+}
+/* v0.15.4：只调字体模式下，保留轻盈通透的输入框气泡（同时兼容 glass="field" 与 glass="chip"）与用户消息气泡 */
+html.agywe-on.agywe-fontfix.agywe-glasson .surface-composer-card {
+  background-color: rgba(var(--agywe-field-c, 24,27,36), var(--agywe-field-a, .36)) !important;
+  border-color: var(--agywe-bubble-ring, rgba(255,255,255,.20)) !important;
+  box-shadow: inset 0 0 0 1px var(--agywe-bubble-ring, rgba(255,255,255,.20)), 0 6px 22px rgba(0,0,0,.10) !important;
+}
+html.agywe-on.agywe-fontfix.agywe-glasson .surface-composer:focus-within .surface-composer-card {
+  border-color: var(--agywe-bubble-ring-focus, rgba(255,255,255,.38)) !important;
+  box-shadow: inset 0 0 0 1px var(--agywe-bubble-ring-focus, rgba(255,255,255,.38)), 0 8px 26px rgba(0,0,0,.14) !important;
+}
+html.agywe-on.agywe-fontfix.agywe-glasson .agy-user-bubble {
+  background-color: rgba(var(--agywe-ub-c, 22,26,36), var(--agywe-ub-a, .40)) !important;
 }
 html.agywe-on.agywe-readfix:not(.agywe-darktext) :is(.bg-sidebar, [aria-label*="侧边栏"], [aria-label*="sidebar" i], [class*="agy-sid"]) {
   color: rgba(244, 247, 255, .96);
@@ -1123,7 +1267,7 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
       if (kind !== "clear" && el.querySelector && el.querySelector(HOLE_SEL)) holeHosts.add(el);
     }
     function unmark(el) {
-      try { el.removeAttribute("data-agywe-glass"); el.removeAttribute("data-agywe-draghost"); el.style.removeProperty("--agywe-c"); restoreInline(el); } catch { }
+      try { el.removeAttribute("data-agywe-glass"); el.removeAttribute("data-agywe-draghost"); el.removeAttribute("data-agywe-overlap"); el.style.removeProperty("--agywe-c"); restoreInline(el); } catch { }
       if (holeHosts.has(el)) { try { el.style.removeProperty("clip-path"); } catch { } holeHosts.delete(el); }
       marked.delete(el); baseKind.delete(el);
     }
@@ -1145,9 +1289,9 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
       savedInline.delete(el);
     }
     const BLUR_VAL = "var(--agywe-bf, var(--agywe-pbf, blur(var(--agywe-blur, 18px)) saturate(1.25)))";
-    // 弹窗 / 浮层至少模糊 16px：就算界面模糊调成 0，后面的字也不会和浮层里的字叠在一起
-    const DIALOG_BLUR = "var(--agywe-bf, blur(var(--agywe-dblur, 16px)) saturate(1.2))";
-    const FLOAT_BLUR = "var(--agywe-bf, blur(var(--agywe-fblur, 16px)) saturate(1.2))";   // 低配模式把 --agywe-bf 设成 none
+    // 弹窗 / 浮层至少模糊 16px；重叠浮层可通过 --agywe-ov-blur 自动增强隔离模糊
+    const DIALOG_BLUR = "var(--agywe-bf, blur(var(--agywe-ov-blur, var(--agywe-dblur, 16px))) saturate(1.2))";
+    const FLOAT_BLUR = "var(--agywe-bf, blur(var(--agywe-ov-blur, var(--agywe-fblur, 16px))) saturate(1.2))";   // 低配模式把 --agywe-bf 设成 none
     // Windows Electron 已知问题：给包含 -webkit-app-region: drag 的标题栏容器套 backdrop-filter 会破坏窗口拖动命中测试
     const dragRegionCache = new WeakMap();
     function hasDragRegion(el) {
@@ -1179,27 +1323,34 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
       const s = el.style;
       const set = (p, v) => { if (s.getPropertyValue(p) !== v || s.getPropertyPriority(p) !== "important") s.setProperty(p, v, "important"); };
       const unset = (p) => { const o = (savedInline.get(el) || {})[p]; if (o) s.setProperty(p, o[0], o[1]); else s.removeProperty(p); };
-      // v0.10.4：.surface-composer 是一圈 1px 内边距的外框，它的底色就是那一圈边；交给上面的细线，自己透明
-      if (kind !== "clear" && el.classList && el.classList.contains("surface-composer")) kind = "clear";
+      // v0.10.4：.surface-composer / .agy-user-bubble-frame 是 1px 外框，底色交给内层气泡与细线，自己透明避免双层叠色
+      if (kind !== "clear" && el.classList && (el.classList.contains("surface-composer") || el.classList.contains("agy-user-bubble-frame"))) kind = "clear";
       if (kind === "clear") {
         set("background-color", "transparent");
         set("background-image", "none");
         unset("-webkit-backdrop-filter"); unset("backdrop-filter");
         return;
       }
+      const isComposerCard = el.classList && el.classList.contains("surface-composer-card");
+      const isUserBubble = el.classList && el.classList.contains("agy-user-bubble");
       const a = kind === "inner" ? "calc(var(--agywe-alpha, .55) * .6)"
-        : kind === "field" ? "min(1, calc(var(--agywe-alpha, .55) * 1.2))"
+        : (kind === "field" || isComposerCard) ? "var(--agywe-field-a, min(1, calc(var(--agywe-alpha, .55) * 1.2)))"
+        : isUserBubble ? "var(--agywe-ub-a, max(var(--agywe-alpha, .55), var(--agywe-chip, .45)))"
         : kind === "chip" ? "max(var(--agywe-alpha, .55), var(--agywe-chip, .45))"
         : kind === "icon" ? "calc(var(--agywe-chip, .45) * .45)"
         : kind === "content" ? "var(--agywe-content, .3)"
-        : kind === "dialog" ? "var(--agywe-dialog, .55)"
-        : kind === "float" ? "var(--agywe-float, .55)"
+        : kind === "dialog" ? "var(--agywe-ov-a, var(--agywe-dialog, .55))"
+        : kind === "float" ? "var(--agywe-ov-a, var(--agywe-float, .55))"
         : "var(--agywe-alpha, .55)";
       // 气泡 / 卡片原本的实色描边在透明之后会很扎眼，改成同色半透明
       const ob = origBorder.get(el);
-      if (kind === "chip" && ob && ob.a > 0.3) set("border-color", `rgba(${ob.r},${ob.g},${ob.b},.28)`);
+      if (kind === "chip" && !isComposerCard && !isUserBubble && ob && ob.a > 0.3) set("border-color", `rgba(${ob.r},${ob.g},${ob.b},.28)`);
       else unset("border-color");
-      set("background-color", `rgba(var(--agywe-c, 20,20,20), ${a})`);
+      const bgRgb = (kind === "field" || isComposerCard) ? "var(--agywe-field-c, var(--agywe-c, 20,20,20))"
+        : isUserBubble ? "var(--agywe-ub-c, var(--agywe-c, 20,20,20))"
+        : (kind === "dialog" || kind === "float") ? "var(--agywe-ov-c, var(--agywe-c, 20,20,20))"
+        : "var(--agywe-c, 20,20,20)";
+      set("background-color", `rgba(${bgRgb}, ${a})`);
       set("background-image", "none");
       if (hasDragRegion(el)) {
         try { el.setAttribute("data-agywe-draghost", "1"); } catch { }
@@ -1218,7 +1369,7 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
         set("-webkit-backdrop-filter", BLUR_VAL); set("backdrop-filter", BLUR_VAL);
       }
     }
-    function clearGlass() { for (const el of [...marked]) unmark(el); try { for (const el of document.querySelectorAll("[data-agywe-pse]")) el.removeAttribute("data-agywe-pse"); } catch { } pseSig = new WeakMap(); }
+    function clearGlass() { for (const el of [...marked]) unmark(el); try { for (const el of document.querySelectorAll("[data-agywe-pse]")) el.removeAttribute("data-agywe-pse"); for (const el of document.querySelectorAll("[data-agywe-overlap]")) el.removeAttribute("data-agywe-overlap"); } catch { } pseSig = new WeakMap(); }
 
     // v0.10.1：记一下每次毛玻璃扫描花了多久（自检页和诊断报告里看）；超过 50 ms 的写进日志，一分钟最多一条
     const glassPerf = { n: 0, total: 0, max: 0, last: 0, slow: 0, slowAt: 0, since: Date.now(), fn: 0, ftotal: 0, fmax: 0, delayN: 0, delayTotal: 0, delayMax: 0 };
@@ -1260,8 +1411,8 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
         // 顶部标题栏 / 底部状态栏这种细长条，网格中心点扫不到
         pts.push([x, 12], [x, H - 12]);
       }
-      // 左上角、左右侧边栏与左下角关键采样点
-      pts.push([12, 12], [60, 18], [140, 18], [16, H * 0.45], [W - 24, H * 0.45], [16, H - 14]);
+      // 左上角、右上角窗口按钮区、左右侧边栏与左下角关键采样点
+      pts.push([12, 12], [60, 18], [140, 18], [W - 24, 15], [W - 60, 15], [W - 88, 15], [16, H * 0.45], [W - 24, H * 0.45], [16, H - 14]);
       {
         // v0.10.2：同一个元素会出现在几十个取样点的命中栈里（外层容器尤其如此），一次扫描里只看一遍
         const seenPt = new Set();
@@ -1290,6 +1441,13 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
             const c = c0;
             if (!c) continue;
             const bar = (r.width >= W * 0.5 && r.height >= 18 && (r.top <= 2 || r.bottom >= H - 2)) || edgeStrip(r, W, H);
+            const winCtrlPad = r.top <= 2 && r.height >= 18 && r.height <= 48 && r.right >= W - 4 && r.width >= 50 && r.width <= 260 && !(el.matches && el.matches('button, [role="button"], a'));
+            if (winCtrlPad) {
+              if (!(el.matches && el.matches(HOLE_SEL)) && !isExcluded(el)) {
+                mark(el, cfg.titleBarMode === "clear" ? "clear" : "panel", c);
+              }
+              continue;
+            }
             if (area < VA * 0.04 && !bar) continue;
             const dlg = false;
             if (cs.position === "fixed" && area < VA * 0.5 && el.getAttribute("role") === "dialog") continue;
@@ -1595,7 +1753,7 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
         if (!root.isConnected || isOurs(root)) continue;
         push(root);
         const d = root.getElementsByTagName ? root.getElementsByTagName("*") : [];
-        for (let i = 0; i < d.length; i++) { if (list.length >= 600) { overflow = true; break; } push(d[i]); }
+        for (let i = 0; i < d.length; i++) { if (list.length >= 1500) { overflow = true; break; } push(d[i]); }
         if (overflow) break;
       }
       fresh.clear();
@@ -1627,7 +1785,8 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
           // v0.12.2：保护侧边栏主面板不被误降级为 clear，防止展开侧边栏时文字失去阅读底衬
           const keepSidebar = el.classList && el.classList.contains("bg-sidebar") && el.getBoundingClientRect().height > 200;
           if (host && hk !== "clear" && sameColor(orig.get(el), orig.get(host)) && !isForced(el) && !keepSidebar) k = "clear";
-          else if ((k === "panel" || k === "field" || k === "content" || k === "dialog" || k === "float") && host) {
+          // 嵌套浮层（如模型选择内弹出的用量/子菜单）保持独立 float，不降级为 inner，防止透明叠字重影
+          else if ((k === "panel" || k === "field" || k === "content") && host) {
             for (let p = host; p && p !== document.documentElement; p = p.parentElement) {
               const bk = marked.has(p) ? baseKind.get(p) : null;
               if (bk === "panel" || bk === "field" || bk === "content" || bk === "dialog" || bk === "float") { k = k === "content" ? "panel" : "inner"; break; }
@@ -1637,6 +1796,54 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
         const changed = el.getAttribute("data-agywe-glass") !== k;
         if (changed) el.setAttribute("data-agywe-glass", k);
         if (changed || el.style.getPropertyPriority("background-color") !== "important") paint(el, k);
+      }
+      try { updateOverlaps(); } catch { }
+    }
+    // v0.15.4：检测两个浮层/弹窗互相重叠（如用量卡片叠在模型选择菜单上），给上层浮层开启高清晰隔离磨砂防重影
+    function effZ(el) {
+      let best = 0;
+      for (let p = el, n = 0; p && p !== document.body && n < 8; p = p.parentElement, n++) {
+        const z = parseInt(getComputedStyle(p).zIndex, 10);
+        if (Number.isFinite(z) && z > best) best = z;
+      }
+      return best;
+    }
+    function updateOverlaps() {
+      const ovs = [];
+      for (const el of marked) {
+        if (!el.isConnected) continue;
+        const k = el.getAttribute("data-agywe-glass");
+        if (k !== "float" && k !== "dialog") {
+          if (el.hasAttribute("data-agywe-overlap")) el.removeAttribute("data-agywe-overlap");
+          continue;
+        }
+        const r = el.getBoundingClientRect();
+        if (r.width < 40 || r.height < 24) {
+          if (el.hasAttribute("data-agywe-overlap")) el.removeAttribute("data-agywe-overlap");
+          continue;
+        }
+        ovs.push({ el, r, z: effZ(el) });
+      }
+      if (ovs.length < 2) {
+        for (const o of ovs) if (o.el.hasAttribute("data-agywe-overlap")) o.el.removeAttribute("data-agywe-overlap");
+        return;
+      }
+      const hit = new Set();
+      for (let i = 0; i < ovs.length; i++) {
+        for (let j = i + 1; j < ovs.length; j++) {
+          const a = ovs[i], b = ovs[j];
+          const iw = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+          const ih = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+          if (iw < 16 || ih < 16) continue;
+          if (a.el.contains(b.el)) { hit.add(b.el); continue; }
+          if (b.el.contains(a.el)) { hit.add(a.el); continue; }
+          const bAbove = b.z !== a.z ? b.z > a.z : !!(a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING);
+          hit.add(bAbove ? b.el : a.el);
+        }
+      }
+      for (const o of ovs) {
+        if (hit.has(o.el)) { if (o.el.getAttribute("data-agywe-overlap") !== "1") o.el.setAttribute("data-agywe-overlap", "1"); }
+        else if (o.el.hasAttribute("data-agywe-overlap")) o.el.removeAttribute("data-agywe-overlap");
       }
     }
 
@@ -1754,11 +1961,11 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
       scanQueued = true;
       // 新内容已经由快速通道处理了，这里只是补漏（网格取样 / 输入框 / 侧栏开关），不用太急，也别太频繁
       // v0.10.5：页面一变就整页重扫，流式输出时每秒一次、每次 30~90 ms，会卡。新内容快速通道已经处理了，补漏扫描最多 2.5 秒一次
-      const wait = Math.max(150, (scanUrgent ? 600 : 2500) - (Date.now() - lastScan));
+      const urgent = scanUrgent;
+      const wait = Math.max(urgent ? 32 : 120, (urgent ? 100 : 2200) - (Date.now() - lastScan));
       scanUrgent = false;
-      // 补漏扫描放到浏览器空闲时做（最多再等 500 ms），不跟打字、滚动抢同一帧
       const run = () => { scanQueued = false; lastScan = Date.now(); try { scanGlass(); updateHoles(); } catch { } };
-      setTimeout(() => { if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 500 }); else run(); }, wait);
+      setTimeout(() => { if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: urgent ? 80 : 200 }); else run(); }, wait);
     }
 
     // =====================================================================
@@ -3443,8 +3650,9 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       diagLite("hide-all", { on: hideAll });
     }
 
-    // ---- 自动对比度：按壁纸的暗部 / 亮部，算出背板至少要多厚，字才看得清 ----
-    const contrast = { on: false, need: false, ratio: null, target: 4.5, base: null, panel: null, content: null, chip: null };
+    // ---- 自动对比度：支持「只调字体与图标（背板不变暗不模糊）」与「自动调厚背板」 ----
+    const contrast = { on: false, mode: "font", need: false, ratio: null, target: 4.5, base: null, panel: null, content: null, chip: null };
+    const adaptState = { mainDark: null, topDark: null, sideDark: null };
     const linC = (v) => { v = clamp(v, 0, 255) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     const relLum = (c) => 0.2126 * linC(c[0]) + 0.7152 * linC(c[1]) + 0.0722 * linC(c[2]);
     const cRatio = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -3455,12 +3663,119 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       for (let a = Math.ceil(a0 * 100) / 100; a <= 0.95; a += 0.01) if (contrastAt(a, wall, tint, text) >= target) return Math.round(a * 100) / 100;
       return 0.95;
     }
+    function clearFontVars(root) {
+      root.classList.remove("agywe-fontfix", "agywe-heavy-dialog", "agywe-heavy-float", "agywe-low-bubble");
+      for (const k of ["--agywe-fg", "--agywe-fg-sub", "--agywe-fg-muted", "--agywe-fg-shadow",
+        "--agywe-top-fg", "--agywe-top-shadow",
+        "--agywe-side-fg", "--agywe-side-sub", "--agywe-side-muted", "--agywe-side-shadow",
+        "--agywe-field-c", "--agywe-field-a", "--agywe-ub-c", "--agywe-ub-a", "--agywe-ub-fg", "--agywe-bubble-bg", "--agywe-bubble-ring", "--agywe-bubble-ring-focus"]) {
+        root.style.removeProperty(k);
+      }
+    }
     function applyContrast() {
       const root = document.documentElement; if (!root || !cfg) return;
       const base = { panel: Number(cfg.panelOpacity ?? .55), content: Number(cfg.contentOpacity ?? .3), chip: Number(cfg.bubbleOpacity ?? .45) };
       const VAR = { panel: "--agywe-alpha", content: "--agywe-content", chip: "--agywe-chip" };
+      const mode = cfg.autoContrastMode === "panel" ? "panel" : "font";
       const on = !!(ready && cfg.enabled && !hideAll && cfg.autoContrast !== false && palette && isFinite(palette.lo) && isFinite(palette.hi) && darkText != null);
-      contrast.on = on; contrast.base = base;
+      contrast.on = on; contrast.mode = mode; contrast.base = base;
+      if (mode === "font") {
+        // 只调字体模式：背板严格锁定为用户设定的透明度与模糊度，绝不自动加暗或加糊
+        for (const k in base) root.style.setProperty(VAR[k], String(base[k]));
+        root.style.setProperty("--agywe-sidebar-a", String(base.panel));
+        root.style.setProperty("--agywe-thought-a", String(base.content));
+        if (!on) {
+          clearFontVars(root);
+          contrast.need = false; contrast.ratio = null; contrast.panel = base.panel; contrast.content = base.content; contrast.chip = base.chip;
+          sendContrast(); return;
+        }
+        const d = clamp(Number(cfg.dim) || 0, 0, 0.9), dm = cfg.dimMode || "auto";
+        const lighten = dm === "lighten" || (dm === "auto" && darkText);
+        const effLum = (raw) => lighten ? raw * (1 - d) + 255 * d : raw * (1 - d);
+        const pickDark = (raw, prev) => { const y = effLum(raw); return prev === true ? y > 112 : y > 126; };
+        const mainRaw = isFinite(palette.mainLum) ? palette.mainLum : (isFinite(palette.mid) ? palette.mid : palette.lum);
+        const topRaw = isFinite(palette.trLum) ? palette.trLum : (isFinite(palette.topLum) ? palette.topLum : mainRaw);
+        const sideRaw = isFinite(palette.leftLum) ? palette.leftLum : mainRaw;
+        const mainMetric = isFinite(palette.mid) ? Math.max(mainRaw, palette.mid * 0.96) : mainRaw;
+        const mainDark = pickDark(mainMetric, adaptState.mainDark); adaptState.mainDark = mainDark;
+        const topDark = pickDark(topRaw, adaptState.topDark); adaptState.topDark = topDark;
+        const sideDark = pickDark(sideRaw, adaptState.sideDark); adaptState.sideDark = sideDark;
+        const spread = isFinite(palette.spread) ? palette.spread : Math.max(0, (palette.hi || 200) - (palette.lo || 50));
+        const target = clamp(Number(cfg.contrastTarget) || 4.5, 2, 10);
+        const k = target <= 3.5 ? 0.68 : target <= 5.5 ? 0.88 : 1.10;
+        const haloK = 0.55 + 0.70 * clamp(cfg.textHalo != null ? Number(cfg.textHalo) : 0.45, 0, 1);
+        const buildTone = (isDark, regionRaw) => {
+          const y = effLum(regionRaw);
+          const spreadRatio = clamp((spread - 40) / 145, 0, 1);
+          if (isDark) {
+            const conflict = clamp((195 - Math.min(y, effLum(palette.lo))) / 150, 0, 1);
+            const s = clamp(Math.max(conflict, spreadRatio * 0.80) * k, 0.25, 1.05);
+            const a1 = clamp((0.20 + 0.22 * s) * haloK, 0.14, 0.42).toFixed(2);
+            const a2 = clamp((0.08 + 0.14 * s) * haloK, 0.05, 0.22).toFixed(2);
+            return {
+              fg: "#1b202b", sub: "#252c3a", muted: "#2e3646",
+              shadow: `0 0.5px 1.2px rgba(255,255,255,${a1}), 0 0 2px rgba(255,255,255,${a2})`
+            };
+          }
+          const conflict = clamp((Math.max(y, effLum(palette.hi)) - 85) / 150, 0, 1);
+          const s = clamp(Math.max(conflict, spreadRatio * 0.80) * k, 0.30, 1.05);
+          const a1 = clamp((0.26 + 0.24 * s) * haloK, 0.18, 0.48).toFixed(2);
+          const a2 = clamp((0.10 + 0.14 * s) * haloK, 0.06, 0.24).toFixed(2);
+          return {
+            fg: "#f4f7ff", sub: "#e0e8f6", muted: "#c9d5eb",
+            shadow: `0 1px 1.8px rgba(0,0,0,${a1}), 0 0 2.5px rgba(0,0,0,${a2})`,
+            icon: `drop-shadow(0 1px 1.5px rgba(0,0,0,${a1}))`
+          };
+        };
+        const mTone = buildTone(mainDark, mainRaw);
+        const tTone = buildTone(topDark, topRaw);
+        const sTone = buildTone(sideDark, sideRaw);
+        root.style.setProperty("--agywe-fg", mTone.fg);
+        root.style.setProperty("--agywe-fg-sub", mTone.sub);
+        root.style.setProperty("--agywe-fg-muted", mTone.muted);
+        root.style.setProperty("--agywe-fg-shadow", mTone.shadow);
+        root.style.setProperty("--agywe-top-fg", tTone.fg);
+        root.style.setProperty("--agywe-top-shadow", tTone.shadow);
+        root.style.setProperty("--agywe-side-fg", sTone.fg);
+        root.style.setProperty("--agywe-side-sub", sTone.sub);
+        root.style.setProperty("--agywe-side-muted", sTone.muted);
+        root.style.setProperty("--agywe-side-shadow", sTone.shadow);
+        // 保持大背板 0 透明度的同时，为输入框与用户消息气泡统一配对玻璃底色与字色
+        const fieldBase = Math.min(1, base.panel * 1.2);
+        const ubBase = Math.max(base.panel, base.chip);
+        if (mainDark) {
+          root.style.setProperty("--agywe-field-c", "255,255,255");
+          root.style.setProperty("--agywe-field-a", String(Math.max(fieldBase, 0.36)));
+          root.style.setProperty("--agywe-ub-c", "255,255,255");
+          root.style.setProperty("--agywe-ub-a", String(Math.max(ubBase, 0.40)));
+          root.style.setProperty("--agywe-ub-fg", "#1b202b");
+          root.style.setProperty("--agywe-bubble-bg", "rgba(255,255,255,0.40)");
+          root.style.setProperty("--agywe-bubble-ring", "rgba(30,41,59,0.18)");
+          root.style.setProperty("--agywe-bubble-ring-focus", "rgba(30,41,59,0.34)");
+        } else {
+          root.style.setProperty("--agywe-field-c", "22,26,36");
+          root.style.setProperty("--agywe-field-a", String(Math.max(fieldBase, 0.38)));
+          root.style.setProperty("--agywe-ub-c", "22,26,36");
+          root.style.setProperty("--agywe-ub-a", String(Math.max(ubBase, 0.44)));
+          root.style.setProperty("--agywe-ub-fg", "#f4f7ff");
+          root.style.setProperty("--agywe-bubble-bg", "rgba(22,26,36,0.44)");
+          root.style.setProperty("--agywe-bubble-ring", "rgba(255,255,255,0.20)");
+          root.style.setProperty("--agywe-bubble-ring-focus", "rgba(255,255,255,0.38)");
+        }
+        root.classList.add("agywe-fontfix");
+        root.classList.toggle("agywe-low-bubble", base.chip < 0.14);
+        root.classList.toggle("agywe-heavy-dialog", Number(cfg.dialogOpacity ?? .55) >= 0.45);
+        root.classList.toggle("agywe-heavy-float", Number(cfg.floatOpacity ?? .55) >= 0.45);
+        contrast.target = target;
+        contrast.ratio = null;
+        contrast.need = true;
+        contrast.mainDark = mainDark; contrast.topDark = topDark; contrast.sideDark = sideDark;
+        contrast.mainLum = Math.round(effLum(mainRaw)); contrast.topLum = Math.round(effLum(topRaw));
+        contrast.panel = base.panel; contrast.content = base.content; contrast.chip = base.chip;
+        contrast.dark = mainDark;
+        sendContrast(); return;
+      }
+      clearFontVars(root);
       if (!on) {
         for (const k in base) root.style.setProperty(VAR[k], String(base[k]));
         const sbFloor = cfg.textBoost !== false ? Math.max(base.panel, 0.34) : base.panel;
@@ -7166,7 +7481,21 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       "Antigravity for science highlights, and an overview of the main science plugins.": "Antigravity 科研亮点与主要科研插件概览。",
       "Search scientific papers, clinical trials, FDA records, and historical texts.": "搜索科研论文、临床试验、FDA 记录与历史文献。",
       "Search European procurement data and manage your tender pipeline.": "搜索欧洲采购数据并管理你的投标流程。",
-      "Using browser": "使用浏览器"
+      "Using browser": "使用浏览器",
+      // v0.15.1：补充 Antigravity 2.38.0 高频界面词条与纠正
+      "Application Menu": "应用菜单",
+      "Search settings": "搜索设置",
+      "Settings search results": "设置搜索结果",
+      "Dark Mode": "深色模式",
+      "Light Mode": "浅色模式",
+      "Higher limits on AI Ultra": "AI Ultra 享有更高限额",
+      "Upgrade to AI Ultra": "升级到 AI Ultra",
+      "(opens in your browser)": "（在浏览器中打开）",
+      "User cancelled agent execution": "用户已取消 Agent 执行",
+      "Change Language To Simplified Chinese": "切换语言为简体中文",
+      "No results found": "未找到结果",
+      "Good to see you. What's next?": "很高兴见到你，接下来想做什么？",
+      "Hey there, what should we build today?": "你好，今天想做点什么？"
     };
     const ZH_U = { s: "秒", sec: "秒", secs: "秒", second: "秒", seconds: "秒", m: "分钟", min: "分钟", mins: "分钟", minute: "分钟", minutes: "分钟", h: "小时", hr: "小时", hrs: "小时", hour: "小时", hours: "小时", d: "天", day: "天", days: "天", w: "周", wk: "周", wks: "周", week: "周", weeks: "周", mo: "个月", month: "个月", months: "个月", y: "年", yr: "年", yrs: "年", year: "年", years: "年" };
     // "6d 22h" / "3 hours" / "a minute" -> "6 天 22 小时" / "3 小时" / "1 分钟"；有对不上的单位就不翻
@@ -7201,7 +7530,12 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     }
     const DUR = String.raw`(?:(?:\d+(?:\.\d+)?|an?)\s*[a-z]+(?:,?\s+(?:and\s+)?)?)+`;
     const ZH_RE = [
-      [/^(?:Good to see you|Hey there|Welcome back|Ready when you are|How can I help|What should we build|What are we working on|What would you like to|Let's get started|What's next)\b.*$/i, () => "很高兴见到你，今天想做什么？"],
+      [/^Good to see you\b.*$/i, () => "很高兴见到你，接下来想做什么？"],
+      [/^Welcome back\b.*$/i, () => "欢迎回来，今天想做点什么？"],
+      [/^Ready when you are\b.*$/i, () => "已准备好，随时告诉我你想做什么？"],
+      [/^How can I help\b.*$/i, () => "有什么我可以帮你的吗？"],
+      [/^(?:Hey there|What should we build|What are we working on|What would you like to|What's next)\b.*$/i, () => "你好，今天想做点什么？"],
+      [/^Let's get started\b.*$/i, () => "我们开始吧！"],
       [/^(?:just now|now)$/i, () => "刚刚"],
       [new RegExp("^(" + DUR + ")\\s+ago$", "i"), (m) => { const d = zhDur(m[1]); return d ? d + "前" : null; }],
       [new RegExp("^resets?\\s+in\\s+(" + DUR + ")$", "i"), (m) => { const d = zhDur(m[1]); return d ? d + "后重置" : null; }],
@@ -7234,7 +7568,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       [/^Shortcut (.+?) for (.+)$/, (m) => "快捷键 " + m[1] + "：" + zhIn(m[2])],
       [/^Remove shortcut (.+?) for (.+)$/, (m) => "删除「" + zhIn(m[2]) + "」的快捷键 " + m[1]],
       [/^Add shortcut for (.+)$/, (m) => "为「" + zhIn(m[1]) + "」添加快捷键"],
-      [/^Toggle (.+)$/, (m) => { const z = zhIn(m[1]); return (z !== m[1] ? "切换" : "开关 ") + z; }],
+      [/^Toggle (.+)$/, (m) => { const z = zhIn(m[1]); return z !== m[1] ? "切换" + z : null; }],
       // 用量 / 配额
       [/^Show (\d+) breakdowns?$/, (m) => "显示 " + m[1] + " 项明细"],
       [/^(.+): ([\d,.]+[KMG]?) tokens?$/, (m) => zhIn(m[1]) + "：" + m[2] + " token"],
@@ -7254,10 +7588,16 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       [/^Message from (.+)$/, (m) => "来自 " + m[1] + " 的消息"],
       [/^Your Plan: (.+)$/, (m) => "当前套餐：" + m[1]],
       [/^((?:Gemini|Claude|GPT|Qwen|Llama|DeepSeek)\b.*?) (Extra High|XHigh|High|Medium|Low)$/, (m) => m[1] + " " + ({ "Extra High": "超高", XHigh: "超高", High: "高", Medium: "中", Low: "低" })[m[2]]],
-      [/^Worked for (.+)$/, (m) => "已工作 " + m[1]],
-      [/^Working for (.+)$/, (m) => "已工作 " + m[1]],
-      [/^Thought for (.+)$/, (m) => "已思考 " + m[1]],
-      [/^Thinking for (.+)$/, (m) => "已思考 " + m[1]],
+      [/^((?:Gemini|Claude|GPT|Qwen|Llama|DeepSeek)\b.+?)\s*\((Extra High|XHigh|High|Medium|Low)\)$/i, (m) => m[1] + "（" + ({ "extra high": "超高", xhigh: "超高", high: "高", medium: "中", low: "低" })[m[2].toLowerCase()] + "）"],
+      [/^Worked for (.+)$/i, (m) => { const d = zhDur(m[1]); return "已工作 " + (d || m[1]); }],
+      [/^Working for (.+)$/i, (m) => { const d = zhDur(m[1]); return "正在工作 " + (d || m[1]); }],
+      [/^Thought for (.+)$/i, (m) => { const d = zhDur(m[1]); return "已思考 " + (d || m[1]); }],
+      [/^Thinking for (.+)$/i, (m) => { const d = zhDur(m[1]); return "正在思考 " + (d || m[1]); }],
+      [/^See all \((\d+)\)$/i, (m) => "查看全部 (" + m[1] + ")"],
+      [/^Show (\d+) more$/i, (m) => "再显示 " + m[1] + " 项"],
+      [/^Started (\d+) subagents?$/i, (m) => "已启动 " + m[1] + " 个子 Agent"],
+      [/^Running (\d+) subagents?$/i, (m) => "正在运行 " + m[1] + " 个子 Agent"],
+      [/^(Open|Remove|Close) ([^\s/\\]+\.(?:png|jpe?g|gif|webp|svg|pdf|mp4|webm|md|txt|json|zip|js|ts|tsx|jsx|py|css|html))$/i, (m) => ({ open: "打开", remove: "移除", close: "关闭" })[m[1].toLowerCase()] + " " + m[2]],
       [/^(\d+(?:\.\d+)?%)\s+(?:remaining|left)$/i, (m) => m[1] + " 剩余"],
       [/^(\d+(?:\.\d+)?%)\s+used$/i, (m) => "已用 " + m[1]],
       [/^(\d+) requests?$/i, (m) => m[1] + " 次请求"],
@@ -7309,8 +7649,8 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     }
     // 句子里嵌着的一小段（比如「当前：No Project」）：词表里有就换，没有原样保留
     const zhIn = (x) => { const t = String(x).trim(); const z = zhLookup(t); if (z) return z; for (const [re, fn] of ZH_RE) { if (fn === undefined) continue; const m = re.exec(t); if (m && !/current:/.test(re.source)) { const r = fn(m); if (r) return r; } } return t; };
-    // 不记进「没翻到」的：快捷键、token 数、路径、纯数字单位、明显正文/链接碎片
-    const ZH_NOMISS = /^(?:(?:Ctrl|Alt|Shift|Cmd|Meta|Win)\+|~[\\/])|\btok\b|tok\/s$|^[\d.,\s%KMG\/-]+$|file:\/\/\/|https?:\/\/|[`\\]|^[\w'-]+[,;:]$/;
+    // 不记进「没翻到」的：快捷键、token 数、路径、纯数字单位、Markdown 碎片、搜索查询、明显正文/链接碎片
+    const ZH_NOMISS = /^(?:(?:Ctrl|Alt|Shift|Cmd|Meta|Win)\+|~[\\/])|\btok\b|tok\/s$|^[\d.,\s%KMG\/-]+$|file:\/\/\/|https?:\/\/|[`\\]|^[\w'-]+[,;:]$|\*\*|\||\u2014|\.com\s+for\b|^[，、。（）]/;
     function zhT(s) {
       const t = s.trim();
       if (!t || t.length > 140 || CJK.test(t) || !/[a-z]/i.test(t)) return null;
@@ -7320,7 +7660,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
         for (const [re, fn] of ZH_RE) { const m = re.exec(t); if (m) { z = fn(m); if (z) break; } }
       }
       if (!z) {
-        if (t.length <= 120 && zh.miss.size < 600 && !zh.miss.has(t) && !/^[\w.\-/\\:@#]+$/.test(t) && !ZH_NOMISS.test(t)) zh.miss.set(t, 1);
+        if (t.length <= 64 && zh.miss.size < 600 && !zh.miss.has(t) && !/^[\w.\-/\\:@#]+$/.test(t) && !ZH_NOMISS.test(t)) zh.miss.set(t, 1);
         return null;
       }
       if (z === t) return null;

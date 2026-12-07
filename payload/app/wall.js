@@ -512,8 +512,33 @@
     { let r = 0, g = 0, b = 0, k = 0; for (let y = 0; y < 3; y++) for (let x = 48; x < 64; x++) { const i = (y * 64 + x) * 4; if (d[i + 3] < 128) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; } if (k) tr = rgbHex([r / k, g / k, b / k]); }
     lums.sort((a, b) => a - b);
     const pct = (q) => Math.round(lums[Math.min(lums.length - 1, Math.max(0, Math.floor(q * (lums.length - 1))))]);
-    // lo / hi：壁纸里偏暗 / 偏亮那 10% 的亮度（自动对比度按这两个算，比平均值稳）
-    return { dominant: rgbHex(dom.c), accent: rgbHex((acc || dom).c), tr: tr || rgbHex(dom.c), dark: lum / n < 110, lum: Math.round(lum / n), lo: pct(0.1), hi: pct(0.9) };
+    const regionLum = (x0, x1, y0, y1) => {
+      let s = 0, k = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * 64 + x) * 4;
+          if (d[i + 3] < 128) continue;
+          s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          k++;
+        }
+      }
+      return k ? Math.round(s / k) : Math.round(lum / n);
+    };
+    const mid = pct(0.5), lo = pct(0.1), hi = pct(0.9);
+    // lo / hi：壁纸里偏暗 / 偏亮那 10% 的亮度；分区亮度供主区 / 顶栏 / 侧边栏独立自适应字色使用
+    return {
+      dominant: rgbHex(dom.c),
+      accent: rgbHex((acc || dom).c),
+      tr: tr || rgbHex(dom.c),
+      dark: lum / n < 110,
+      lum: Math.round(lum / n),
+      lo, hi, mid,
+      spread: Math.max(0, hi - lo),
+      topLum: regionLum(0, 64, 0, 4),
+      trLum: regionLum(46, 64, 0, 6),
+      leftLum: regionLum(0, 15, 3, 35),
+      mainLum: regionLum(14, 52, 4, 34)
+    };
   }
   async function updatePalette(retry) {
     const seq = ++palSeq;
