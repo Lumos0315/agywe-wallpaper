@@ -765,12 +765,6 @@ html.agywe-hideall #agywe-jump, html.agywe-hideall #agywe-cc { display: none !im
 #agywe-dock .agywe-ul { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; margin-top: 4px; }
 #agywe-dock .agywe-ul span:first-child { opacity: .65; white-space: nowrap; }
 #agywe-dock .agywe-ul span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-#agywe-dock .agywe-uq { margin-top: 7px; padding-top: 5px; border-top: 1px solid rgba(127,127,127,.24); }
-#agywe-dock .agywe-uq[hidden] { display: none; }
-#agywe-dock .agywe-uqg { font-size: 11px; opacity: .62; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#agywe-dock .agywe-uqb { display: grid; grid-template-columns: 42px 1fr 52px; gap: 7px; align-items: center; font-size: 11px; margin-top: 2px; }
-#agywe-dock .agywe-uqb span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-#agywe-dock .agywe-uqb .agywe-sb { grid-column: auto; }
 #agywe-dock .agywe-ut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #agywe-dock .agywe-uf { font-size: 10.5px; opacity: .45; margin-top: 6px; }
 /* v0.11 猫猫桌宠 */
@@ -2040,7 +2034,6 @@ html.agywe-hideall #agywe-buddy { display: none !important; }`;
       if (!on || !cfg.glass) clearGlass(); else scheduleScan();
       ensureFrame();
       effortSync();
-      glyphSync();
     }
 
     let scanQueued = false, scanUrgent = false;
@@ -4187,7 +4180,6 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
         contrast: { on: contrast.on, need: contrast.need, ratio: contrast.ratio }, darkText, dock: !!(dock.root && dock.root.isConnected),
         buddy: buddyActive() ? { clip: buddy.clip, src: buddy.info && buddy.info.kind, clips: (buddy.info && buddy.info.clips || []).length, err: buddy.err } : (buddy.info ? buddy.info.kind : "off"),
         usage: use.data ? (use.data.ok ? { conv: String(use.data.conv || "").slice(0, 8), calls: use.data.calls, fresh: !!use.data.fresh, ctx: use.data.last ? use.data.last.ctx : 0 } : use.data.reason) : (use.c ? "waiting" : "off"),
-        quota: use.quota ? (use.quota.groups || []).length + " groups" : use.qErr || "none",
         lowSpec: !!(cfg && cfg.lowSpec), path: location.pathname, glassPerf: perfSummary()
       };
     }
@@ -4411,100 +4403,19 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     }
 
     // =====================================================================
-    // v0.11 用量卡片：上下文占用 / 缓存命中 / 速度 / 今天和本月 / 额度，合在一张卡片里
+    // v0.11 用量卡片：上下文占用 / 速度 / 今天和本月，合在一张卡片里
     //   上下文和 token 来自本机对话库（主进程 usage.js 读，不联网）
-    //   额度用 Antigravity 自己界面查额度的那个函数（cloudCodeService.retrieveUserQuotaSummary），
-    //   默认每 5 分钟一次、展开卡片时最多每分钟一次，可以在「小组件」里改成只在展开时查或者不查
+    //   v0.16.0：额度、缓存命中不再显示，也不再向 Google 查额度——Antigravity 2.39.0 自带「上下文和额度指示器」
     // =====================================================================
-    const USE_DEF = { mode: "pill", quota: "auto" };
+    const USE_DEF = { mode: "pill" };
     function useCfg() { return { ...USE_DEF, ...((cfg && cfg.usage) || {}) }; }
-    const use = { c: null, t: 0, data: null, quota: null, qAt: 0, qBusy: false, qErr: "", qFail: 0, at: 0, errN: 0 };
+    const use = { c: null, t: 0, data: null, at: 0, errN: 0 };
     function fmtTok(n) {
       n = Number(n) || 0; const a = Math.abs(n);
       const f = (x, d) => x.toFixed(d).replace(/\.0+$/, "");
       return a >= 1e9 ? f(n / 1e9, 2) + "B" : a >= 1e6 ? f(n / 1e6, a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2) + "M" : a >= 1e3 ? f(n / 1e3, 1) + "K" : String(Math.round(n));
     }
     function fmtPct(x) { if (x == null || !isFinite(x)) return "--"; if (x >= 99.95) return "100%"; const r = Math.round(x * 10) / 10; return (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)) + "%"; }
-    function fmtLeft(sec) {
-      sec = Math.max(0, Math.round(sec));
-      const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
-      return d > 0 ? d + " 天 " + h + " 小时" : h > 0 ? h + " 小时 " + m + " 分" : m > 0 ? m + " 分" : "不到 1 分钟";
-    }
-    // 在页面自己的环境里跑（React 的数据挂在页面那边，插件这边看不到）；找到一次就记住，不会每次都翻一遍页面
-    const QUOTA_JS = `(async () => {
-      const w = window;
-      let s = w.__agyweQuotaSvc;
-      if (!s || typeof s.retrieveUserQuotaSummary !== "function") {
-        s = null;
-        const seen = new Set();
-        for (const el of document.querySelectorAll("body *")) {
-          const k = Object.keys(el).find((x) => x.startsWith("__reactFiber$"));
-          if (!k) continue;
-          for (let f = el[k]; f && !seen.has(f); f = f.return) {
-            seen.add(f);
-            const p = f.memoizedProps, c = p && p.value && p.value.core, v = c && c.cloudCodeService;
-            if (v && typeof v.retrieveUserQuotaSummary === "function") { s = v; break; }
-          }
-          if (s) break;
-        }
-        w.__agyweQuotaSvc = s;
-      }
-      if (!s) return { ok: false, reason: "nosvc" };
-      const r = await s.retrieveUserQuotaSummary(undefined, false);
-      const gs = (r && r.response && r.response.groups) || [];
-      return { ok: true, groups: gs.map((g) => ({
-        name: String(g.displayName || g.id || ""),
-        buckets: (Array.isArray(g.buckets) ? g.buckets : []).map((b) => {
-          const v = b.remaining && b.remaining.value;
-          const rs = b.resetTime && b.resetTime.seconds != null ? Number(b.resetTime.seconds) : 0;
-          return { id: String(b.bucketId || ""), win: String(b.window || ""), name: String(b.displayName || ""), frac: typeof v === "number" && isFinite(v) ? v : null, reset: isFinite(rs) ? rs : 0, desc: String(b.description || "") };
-        })
-      })) };
-    })()`;
-    function quotaWanted(cardOpen) {
-      const q = useCfg().quota;
-      if (q === "off" || document.hidden || hideAll) return false;
-      const age = Date.now() - use.qAt;
-      // 界面还没加载完（找不到额度服务）：15 秒后再找，最多找 40 次；真出错才按 2、4、8… 分钟往后推
-      if (use.qWait) return use.qWait < 40 && age > 15000;
-      const backoff = use.qFail ? Math.min(30, 2 ** use.qFail) * 60000 : 0;
-      if (age < backoff) return false;
-      if (cardOpen && age > 60000) return true;
-      return q === "auto" && age > 300000;
-    }
-    async function quotaFetch(force) {
-      if (use.qBusy || !webFrame || typeof webFrame.executeJavaScript !== "function") return;
-      if (!force && !quotaWanted(useCfg().mode === "card")) return;
-      if (force && Date.now() - use.qAt < 5000) return;
-      use.qBusy = true; use.qAt = Date.now();
-      try {
-        const r = await webFrame.executeJavaScript(QUOTA_JS);
-        if (r && r.ok) {
-          if (!use.quota || use.qWait) diagLite("quota-ok", { groups: (r.groups || []).map((g) => g.name + ":" + (g.buckets || []).length), waited: use.qWait || 0 });
-          use.quota = { groups: r.groups, at: Date.now() }; use.qErr = ""; use.qFail = 0; use.qWait = 0;
-        } else if (r && r.reason === "nosvc") {
-          use.qWait = (use.qWait || 0) + 1;
-          use.qErr = use.qWait < 40 ? "额度：等界面加载完再查…" : "界面里没找到额度信息";
-          if (use.qWait === 1 || use.qWait === 8 || use.qWait === 40) diagLite("quota-nosvc", { tries: use.qWait, path: location.pathname });
-        } else { use.qErr = "没查到额度"; use.qFail++; diagLite("quota-empty", { r: JSON.stringify(r).slice(0, 200) }); }
-      } catch (e) {
-        use.qErr = "查询失败"; use.qFail++;
-        if (use.qFail <= 2) diagLite("quota-failed", { error: String(e && e.message || e).slice(0, 200) });
-      } finally { use.qBusy = false; }
-      if (use.c) usePaint();
-    }
-    // 跟当前模型对应的那一组额度（Claude / GPT 一组，Gemini 一组）
-    function quotaGroupFor(model) {
-      const gs = (use.quota && use.quota.groups) || [];
-      if (!gs.length) return null;
-      const m = String(model || "").toLowerCase();
-      const tp = /claude|gpt/.test(m), ar = /argon/.test(m);
-      return gs.find((g) => { const n = g.name.toLowerCase(); return tp ? /claude|gpt/.test(n) : ar ? /argon/.test(n) : !/claude|gpt|argon/.test(n); }) || gs[0];
-    }
-    function bucketLabel(b) {
-      const s = (b.id + " " + b.win + " " + b.name).toLowerCase();
-      return /5h|5 h|five/.test(s) ? "5 小时" : /week/.test(s) ? "每周" : /day|daily/.test(s) ? "每天" : (b.name || b.win || "额度");
-    }
     function ringEl(cls) {
       const box = document.createElement("div"); box.className = "agywe-ring" + (cls ? " " + cls : "");
       const fg = svgEl("circle", { class: "fg", cx: 18, cy: 18, r: 15.5, pathLength: 100, "stroke-dasharray": "0 100" });
@@ -4524,7 +4435,6 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       post({ type: "agywe:save-cfg", patch: { usage: { ...useCfg(), mode: m } } });
       if (use.c) { use.c.el.classList.toggle("pill", m === "pill"); use.c.el.classList.toggle("vial", m === "vial"); usePaint(); }
       use.force = true;
-      if (m === "card") quotaFetch(!!(use.qWait && !use.quota));
       clearTimeout(use.t); use.t = setTimeout(usePoll, 50);
       setTimeout(placeDock, 60);
     }
@@ -4569,16 +4479,14 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       const meta = document.createElement("div"); meta.className = "agywe-um";
       top.append(cr.box, meta);
       const lines = document.createElement("div");
-      const qbox = document.createElement("div"); qbox.className = "agywe-uq";
       const foot = document.createElement("div"); foot.className = "agywe-uf";
-      cv.append(hd, top, lines, qbox, foot);
+      cv.append(hd, top, lines, foot);
       const x = document.createElement("button"); x.className = "agywe-x"; x.textContent = "✕"; x.title = "收成小胶囊（双击也能切换）";
       x.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); setUseMode("pill"); });
       el.append(pv, vv, cv, x);
       el.addEventListener("dblclick", (e) => { if (e.target.closest && e.target.closest("button")) return; setUseMode(useCfg().mode === "card" ? "pill" : "card"); });
       el.addEventListener("click", (e) => { if (useCfg().mode === "pill" && !(e.target.closest && e.target.closest("button")) && !dock.drag) { /* 单击胶囊不展开，免得拖动时误触；双击展开 */ } });
-      el.addEventListener("mouseenter", () => { if (use.qWait && !use.quota) quotaFetch(true); else if (useCfg().mode !== "card") quotaFetch(false); });
-      return { el, pr, pt, sub, cr, meta, lines, qbox, foot, vv, vial };
+      return { el, pr, pt, sub, cr, meta, lines, foot, vv, vial };
     }
     function lineRow(parent, name, val, tip) {
       const r = document.createElement("div"); r.className = "agywe-ul";
@@ -4591,20 +4499,16 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       const c = use.c; if (!c) return;
       const d = use.data, L = d && d.last, T = d && d.total;
       const ctxPct = L && L.max ? 100 * L.ctx / L.max : d && d.ok && !L ? 0 : null;
-      const hitNow = L && (L.in + L.cache) ? 100 * L.cache / (L.in + L.cache) : null;
-      const hitAll = T && (T.in + T.cache) ? 100 * T.cache / (T.in + T.cache) : null;
       const tps = L && L.stream > 0.05 ? L.out / L.stream : null;
-      const g = quotaGroupFor(L && L.model);
-      const b5 = g && (g.buckets.find((b) => bucketLabel(b) === "5 小时") || g.buckets[0]);
       // 胶囊
       setRing(c.pr, ctxPct);
       let pt = "";
       if (!d) pt = "用量…";
       else if (!d.ok) pt = d.reason === "nosqlite" ? "用量：这个版本读不了" : d.reason === "noconv" ? "还没有对话" : "用量读不到";
-      else if (!L) pt = "上下文 0% · 新对话" + (b5 && b5.frac != null ? " · " + bucketLabel(b5).replace(" 小时", "h") + " 剩 " + fmtPct(b5.frac * 100) : "");
-      else pt = "上下文 " + fmtPct(ctxPct) + " · 命中 " + fmtPct(hitNow) + (b5 && b5.frac != null ? " · " + bucketLabel(b5).replace(" 小时", "h") + " 剩 " + fmtPct(b5.frac * 100) : "");
+      else if (!L) pt = "上下文 0% · 新对话";
+      else pt = "上下文 " + fmtPct(ctxPct);
       if (c.pt.textContent !== pt) c.pt.textContent = pt;
-      c.el.title = L ? (d.title ? "「" + d.title + "」\n" : "") + "上下文 " + fmtTok(L.ctx) + " / " + fmtTok(L.max) + "\n本轮：输入 " + fmtTok(L.in) + " · 缓存命中 " + fmtTok(L.cache) + " · 输出 " + fmtTok(L.out) + "\n双击展开" : "双击展开";
+      c.el.title = L ? (d.title ? "「" + d.title + "」\n" : "") + "上下文 " + fmtTok(L.ctx) + " / " + fmtTok(L.max) + "\n本轮：输入 " + fmtTok(L.in) + " · 输出 " + fmtTok(L.out) + "\n双击展开" : "双击展开";
       if (useCfg().mode !== "card") return;   // 胶囊 / 试管到这里就够（试管水位由 getState 回调驱动）
       // 卡片
       c.sub.textContent = d && d.title ? (d.title.length > 18 ? d.title.slice(0, 17) + "…" : d.title) : "";
@@ -4621,45 +4525,18 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
         const e = document.createElement("div"); e.className = "agywe-empty"; e.textContent = pt; c.meta.appendChild(e);
       } else {
         const big = document.createElement("b"); big.textContent = fmtTok(L.ctx) + " / " + fmtTok(L.max);
-        const s1 = document.createElement("div"); s1.innerHTML = ""; s1.textContent = "本轮 输入 " + fmtTok(L.in) + " · 命中 " + fmtTok(L.cache);
+        const s1 = document.createElement("div"); s1.innerHTML = ""; s1.textContent = "本轮 输入 " + fmtTok(L.in);
         const s2 = document.createElement("div"); s2.textContent = "输出 " + fmtTok(L.out) + (L.think ? "（思考 " + fmtTok(L.think) + "）" : "");
         const s3 = document.createElement("div"); s3.className = "agywe-mdl"; s3.textContent = L.model || ""; s3.title = L.model || "";
         c.meta.append(big, s1, s2, s3);
-        lineRow(c.lines, "缓存命中", "本轮 " + fmtPct(hitNow) + " · 本对话 " + fmtPct(hitAll), "命中的 token 按缓存价计费，越高越省");
         lineRow(c.lines, "速度", (tps ? Math.round(tps) + " tok/s" : "--") + " · 首字 " + (L.ttft ? L.ttft.toFixed(1) + " 秒" : "--"), "最后一次调用：输出 token ÷ 生成用时；首字 = 发出请求到开始出字");
-        lineRow(c.lines, "本对话", d.calls + " 次调用 · " + fmtTok(T.in + T.cache + T.out), "输入 " + fmtTok(T.in) + " · 缓存命中 " + fmtTok(T.cache) + " · 输出 " + fmtTok(T.out) + " · 思考 " + fmtTok(T.think));
+        lineRow(c.lines, "本对话", d.calls + " 次调用 · " + fmtTok(T.in + T.cache + T.out), "输入 " + fmtTok(T.in) + " · 输出 " + fmtTok(T.out) + " · 思考 " + fmtTok(T.think));
         const S = d.sum;
         if (S && S.today && S.month) lineRow(c.lines, "今天 / 本月", fmtTok(S.today.in + S.today.cache + S.today.out) + " / " + fmtTok(S.month.in + S.month.cache + S.month.out),
-          "今天 " + S.today.calls + " 次调用，命中 " + fmtPct((S.today.in + S.today.cache) ? 100 * S.today.cache / (S.today.in + S.today.cache) : null) + "\n本月 " + S.month.calls + " 次调用，命中 " + fmtPct((S.month.in + S.month.cache) ? 100 * S.month.cache / (S.month.in + S.month.cache) : null) + "\n按天、按模型的明细在设置「小组件」里");
-      }
-      // 额度
-      c.qbox.textContent = "";
-      const q = useCfg().quota;
-      if (q === "off") { c.qbox.hidden = true; }
-      else {
-        c.qbox.hidden = false;
-        const gs = (use.quota && use.quota.groups) || [];
-        if (!gs.length) {
-          const e = document.createElement("div"); e.className = "agywe-uqg"; e.textContent = use.qBusy ? "额度查询中…" : use.qErr || "额度还没查"; c.qbox.appendChild(e);
-        }
-        const now = Date.now() / 1000;
-        for (const gr of gs) {
-          if (!gr.buckets.length) continue;
-          const h = document.createElement("div"); h.className = "agywe-uqg"; h.textContent = gr.name + (g === gr ? " · 当前模型" : ""); c.qbox.appendChild(h);
-          for (const bk of gr.buckets) {
-            const r = document.createElement("div"); r.className = "agywe-uqb";
-            const nm = document.createElement("span"); nm.textContent = bucketLabel(bk);
-            const bar = document.createElement("div"); bar.className = "agywe-sb"; const fi = document.createElement("i");
-            const pct = bk.frac == null ? 0 : clamp(bk.frac * 100, 0, 100);
-            fi.style.width = pct.toFixed(1) + "%"; fi.classList.toggle("hot", bk.frac != null && pct <= 15); bar.appendChild(fi);
-            const v = document.createElement("span"); v.textContent = "剩 " + fmtPct(bk.frac == null ? null : pct);
-            if (bk.reset > now) r.title = fmtLeft(bk.reset - now) + "后重置"; else if (bk.desc) r.title = bk.desc;
-            r.append(nm, bar, v); c.qbox.appendChild(r);
-          }
-        }
+          "今天 " + S.today.calls + " 次调用\n本月 " + S.month.calls + " 次调用\n按天、按模型的明细在设置「小组件」里");
       }
       const ago = use.at ? Math.round((Date.now() - use.at) / 1000) : null;
-      c.foot.textContent = "数据来自本机对话记录" + (use.quota ? " · 额度 " + Math.max(0, Math.round((Date.now() - use.quota.at) / 60000)) + " 分钟前" : "") + (ago != null && ago > 15 ? " · " + ago + " 秒前" : "");
+      c.foot.textContent = "数据来自本机对话记录" + (ago != null && ago > 15 ? " · " + ago + " 秒前" : "");
       placeDock();
     }
     async function usePoll() {
@@ -4678,7 +4555,6 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       } catch (e) { if (use.errN++ < 3) diagLite("usage-ipc-failed", { error: String(e && e.message || e).slice(0, 200) }); }
       if (!use.c) return;
       usePaint();
-      quotaFetch(false);
       use.t = setTimeout(usePoll, 1000);
     }
     function renderUsage() {
@@ -4691,7 +4567,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     }
     function toggleUseCard() {
       dock.usageHidden = false;
-      if (useCfg().mode === "off") { if (cfg) cfg.usage = { ...useCfg(), mode: "card" }; post({ type: "agywe:save-cfg", patch: { usage: { ...useCfg(), mode: "card" } } }); renderUsage(); quotaFetch(true); return; }
+      if (useCfg().mode === "off") { if (cfg) cfg.usage = { ...useCfg(), mode: "card" }; post({ type: "agywe:save-cfg", patch: { usage: { ...useCfg(), mode: "card" } } }); renderUsage(); return; }
       renderUsage();
       setUseMode(useCfg().mode === "card" ? "pill" : "card");
     }
@@ -7713,7 +7589,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
       [/^(\d+) (files?|changes?|items?|results?|messages?|conversations?|projects?|skills?|rules?|plugins?|tasks?)$/i, (m) => m[1] + " 个" + ({ file: "文件", change: "改动", item: "项目", result: "结果", message: "消息", conversation: "对话", project: "项目", skill: "技能", rule: "规则", plugin: "插件", task: "任务" })[m[2].toLowerCase().replace(/s$/, "")]],
       [/^(\d+(?:\.\d+)?\s*(?:s|m|h|d|w|mo|y))(?:\s+\d+(?:\.\d+)?\s*(?:s|m|h|d|w|mo|y))*$/, (m) => zhDur(m[0])]
     ];
-    const ZH_EXCL = 'pre, code, kbd, samp, textarea, input, select[multiple], script, style, noscript, title, svg, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], .xterm, .monaco-editor, .cm-editor, .agy-user-bubble, [class*="markdown"], [class*="prose"], [class*="thought" i] p, [data-agywe-noi18n], #antigravity-catgirl-dock, .ces-ag-section, .ces-set, .ces-menu-section, .ag-cs-model-glyph';
+    const ZH_EXCL = 'pre, code, kbd, samp, textarea, input, select[multiple], script, style, noscript, title, svg, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], .xterm, .monaco-editor, .cm-editor, .agy-user-bubble, [class*="markdown"], [class*="prose"], [class*="thought" i] p, [data-agywe-noi18n], #antigravity-catgirl-dock, .ces-ag-section, .ces-set, .ces-menu-section';
     const ZH_ATTRS = ["placeholder", "aria-label", "title", "data-placeholder", "aria-placeholder", "data-tooltip"];
     const ZH_ATTR_SEL = ZH_ATTRS.map((a) => "[" + a + "]").join(",");
     const zh = { on: false, map: null, mapFold: null, extraSig: null, txt: new WeakMap(), att: new WeakMap(), miss: new Map(), n: 0, obs: null, q: [], raf: 0 };   // q: [节点, 0 整棵 | 1 只看这段文字 | 2 只看属性]
@@ -7808,7 +7684,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
         el.setAttribute(a, z);
       }
     }
-    const ZH_ATTR_EXCL = "[data-agywe-noi18n], #antigravity-catgirl-dock, .xterm, .monaco-editor, .cm-editor, .ces-ag-section, .ces-set, .ces-menu-section, .ag-cs-model-glyph";
+    const ZH_ATTR_EXCL = "[data-agywe-noi18n], #antigravity-catgirl-dock, .xterm, .monaco-editor, .cm-editor, .ces-ag-section, .ces-set, .ces-menu-section";
     // 遍历一棵子树：碰到不该翻的容器（代码块、编辑器、对话正文…）整棵跳过
     function zhWalk(root, budget) {
       if (!root) return budget;
@@ -7900,8 +7776,8 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
     // 这是本插件唯一一处往 Antigravity 界面里插节点的功能，所以：默认开、可在「小组件」页关；
     // 检测到 Obsidian Prism 或独立版滑块已经在了就礼貌让位，不重复挂；一键隐藏 / 插件总开关关掉时卸载还原。
     // ---- v0.14.1 思考档位滑块（来自 Obsidian Prism 的 vendor/effort-slider，GPL-3.0）----
-    // 滑块要读 React fiber 才能拿到档位数据，而 preload 这边看不到页面那边的 React 数据（和用量卡片查额度一个道理，
-    // 见下面 QUOTA_JS 的注释）——所以滑块代码由安装器做成字符串常量 AGYWE_EFFORT_SLIDER_SRC，
+    // 滑块要读 React fiber 才能拿到档位数据，而 preload 这边看不到页面那边的 React 数据——
+    // 所以滑块代码由安装器做成字符串常量 AGYWE_EFFORT_SLIDER_SRC，
     // 这里用 webFrame.executeJavaScript 注入「主世界」（页面自己的环境）执行。生命周期仍由本插件管。
     let effortInst = null, effortInjected = false;
     const effortExec = (js) => { try { return webFrame && typeof webFrame.executeJavaScript === "function" ? webFrame.executeJavaScript(js) : undefined; } catch (e) { return undefined; } };
@@ -7929,7 +7805,7 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
           if (q && q.then) q.then((st) => diagLite("effort-slider", { on: st === "on", state: String(st), world: "main" })).catch(() => { });
         }).catch((e) => diagLite("effort-slider-boot", { error: String(e && e.message || e) }));
         effortInst = { stop: () => { effortExec(EFFORT_STOP_JS); } };
-        // v0.14 诊断探针：60 秒内每 2 秒记录挂载链路（面板 / 触发器 / 滑块就绪 / section / 图标数），开面板后自动现形
+        // v0.14 诊断探针：60 秒内每 2 秒记录挂载链路（面板 / 触发器 / 滑块就绪 / section），开面板后自动现形
         let pn = 0;
         const probe = setInterval(() => {
           if (pn++ >= 30 || !effortInst) { clearInterval(probe); return; }
@@ -7944,31 +7820,16 @@ html.agywe-splash-on #agywe-pet, html.agywe-splash-on #agywe-avatars, html.agywe
               trigLabel: trigEl ? String(trigEl.getAttribute("aria-label") || "").slice(0, 40) : "",
               ready: document.documentElement.getAttribute("data-ces-slider-ready") === "1",
               section: !!document.querySelector(".ces-ag-section"),
-              glyphN: document.querySelectorAll(".ag-cs-model-glyph").length,
             });
           } catch (e) { }
         }, 2000);
       } catch (e) { diagLite("effort-slider-boot", { error: String(e && e.message || e) }); }
     }
 
-    // ---- v0.14 模型品牌图标（来自 Obsidian Prism v1.0.8 的 model-glyph-crystal，GPL-3.0；调度层在 model-glyphs.js 末尾）----
-    // 给模型选择面板每一行和输入框旁的模型按钮注入 Gemini / Claude / OpenAI / DeepSeek / 智谱品牌图标，按档位着色。
-    // 2.37.0 没有官方图标（2.38 才上线），Prism 最新版也随官方图标退役了注入，所以用它的 v1.0.8 实现。
-    function glyphSync() {
-      const g = window.__agyweModelGlyphs;
-      if (!g) return;
-      const want = !hideAll && (!cfg || (cfg.enabled && cfg.modelGlyphs !== false));
-      try {
-        if (want) g.start();
-        else g.stop();
-      } catch (e) { diagLite("model-glyphs", { error: String(e && e.message || e) }); }
-    }
-
     function start() {
       ensureFrame();
       zhApply();
       effortSync();
-      glyphSync();
       try {
         new MutationObserver((recs) => {
           if (av.root && recs.every((r) => av.root.contains(r.target))) return;   // 自己的头像层变化不算

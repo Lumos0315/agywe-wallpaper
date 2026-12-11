@@ -1,5 +1,13 @@
 # 更新记录
 
+## v0.16.0（移除与官方重合的功能：用量卡片不再显示额度、缓存命中；移除模型品牌图标）
+
+- **用量卡片删掉「额度」**（`payload/preload-inject.js`、`payload/hook.js`、`payload/app/settings.html`）：Antigravity 2.39.0 起自带「上下文和额度指示器」（发送按钮旁显示上下文占满程度，点开看明细和模型额度），插件里重复的部分去掉：
+  - 删掉卡片里的额度区块（按模型组显示 5 小时 / 每周剩余）、小胶囊里的「5h 剩 N%」、卡片脚注里的「额度 N 分钟前」；
+  - 删掉额度查询本身（`QUOTA_JS`、`quotaFetch` 等，原来调用的是 Antigravity 界面的 `retrieveUserQuotaSummary`）——插件现在不再向 Google 查询任何数据；「小组件」页的「额度」下拉（每 5 分钟 / 只在展开时 / 不查）一并删掉，旧配置里留下的 `usage.quota` 不再读取。
+- **用量卡片删掉「缓存命中」**（`payload/preload-inject.js`）：卡片里的「缓存命中」行、小胶囊里的「命中 N%」、提示文字里的「缓存命中 N token」都去掉；上下文占用、生成速度、首字延迟、本对话 / 今天 / 本月的 token 数照旧。设置「小组件」页里按天、按模型的本机统计（含命中率）保留——那是历史明细，官方没有对应功能。
+- **移除模型品牌图标**（删除 `payload/model-glyphs.js`；`payload/preload-inject.js`、`payload/hook.js`、`payload/app/settings.html`、`install.cjs`）：Antigravity 2.38 起官方自带原生模型图标，插件再注入一套只会和官方图标重叠。「小组件」页的「模型品牌图标」开关一并删掉，旧配置里留下的 `modelGlyphs` 不再读取；推理等级滑条不依赖它，照常可用。
+
 ## v0.15.2（全界面通透毛玻璃修复：设置弹窗 / 推理滑杆 / 用量浮层 / 气泡与分区取色精调）
 
 - **全界面清透毛玻璃材质恢复（彻底消除纯白/不透明方块）**（`payload/preload-inject.js`）：

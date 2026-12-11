@@ -243,7 +243,6 @@ const DEFAULTS = {
   mig105: false,                // v0.10.5：弹窗默认不透明度从 0.8 提到 0.86（只改没动过的）
   zh: true,                     // v0.10.3 界面汉化（插件内置）
   effortSlider: true,           // v0.14 思考档位滑块：模型选择面板里的「推理等级」拖动滑条（来自 antigravity-codex-effort-slider，MIT）
-  modelGlyphs: true,           // v0.14 模型品牌图标：面板每行 + 输入框旁按钮的品牌图标（来自 Obsidian Prism v1.0.8，GPL-3.0）
   cdpForPlugins: false,         // v0.10.7 打开本机调试端口，让猫猫桌宠这类插件能挂进界面（改了要重启 Antigravity）；v0.10.8 起新装默认关
   dialogOpacity: 0.55,          // v0.10.4 弹窗（设置页这类）的不透明度
   dialogBlur: 16,               // v0.10.6 弹窗的模糊（px）
@@ -312,8 +311,8 @@ const DEFAULTS = {
   buddy: { on: true, dir: "", size: 150, replaceDoll: false, idle: true, walk: true, greet: true, stamp: 0 },
   migBuddy12: false,           // v0.12.0：没装过猫猫插件的，升级时打开内置桌宠一次（插件现在自带角色）
   migBuddy: false,              // v0.11：装过猫猫插件的，升级时打开内置桌宠一次，并关掉调试端口（不用再让原插件挂进来）
-  // v0.11 用量卡片：上下文 / 缓存命中 / 速度 / 额度
-  usage: { mode: "pill", quota: "auto" },   // mode: card | pill | off；quota: auto 每 5 分钟 + 展开时 | open 只在展开时 | off 不查
+  // v0.11 用量卡片：上下文 / 速度（v0.16.0 起不再显示额度、缓存命中，也不向 Google 查额度：Antigravity 2.39.0 自带「上下文和额度指示器」）
+  usage: { mode: "pill" },                  // mode: pill | vial | card | off
   // 主题跟随壁纸
   themeFollow: false,           // 从当前壁纸取色：毛玻璃色调 + 强调色
   themeStrength: 0.6,           // 色调浓淡

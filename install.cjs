@@ -23,7 +23,7 @@ const path = require("path");
 const crypto = require("crypto");
 const cp = require("child_process");
 
-const AGYWE_VERSION = "0.15.2";
+const AGYWE_VERSION = "0.16.0";
 let TEXTS = null;
 try { TEXTS = require(path.join(__dirname, "payload", "texts.js")); } catch { TEXTS = null; }
 const PAYLOAD = path.join(__dirname, "payload");
@@ -256,24 +256,21 @@ function buildInstall(pristine) {
   const sliderI18nPath = path.join(PAYLOAD, "effort-slider-i18n.js");
   const sliderI18n = fs.existsSync(sliderI18nPath) ? fs.readFileSync(sliderI18nPath, "utf8") : "";
   const wrapInline = (code) => ";(function (module, exports) {\n" + code + "\n})(undefined, undefined);\n";
-  // v0.14.1：滑块必须在主世界（页面自己的环境）跑——preload 这边看不到 React 的 fiber 数据（和用量卡片查额度一个道理，
-  // 见 preload-inject.js 的 QUOTA_JS）。所以这里不再直接执行滑块代码，而是把它做成字符串常量 AGYWE_EFFORT_SLIDER_SRC，
+  // v0.14.1：滑块必须在主世界（页面自己的环境）跑——preload 这边看不到 React 的 fiber 数据，
+  // 所以这里不再直接执行滑块代码，而是把它做成字符串常量 AGYWE_EFFORT_SLIDER_SRC，
   // 由 preload-inject.js 的 effortSync 用 webFrame.executeJavaScript 注入主世界执行。
   const sliderBoot = ";try { window.__agCodexEffortSliderDisableAutoBoot = true; } catch (e) { }\n"
     + (sliderI18n ? wrapInline(sliderI18n) : "")
     + wrapInline(sliderSrc)
     + ";window.__agyweEffortSliderSrcLoaded = 1;\n";
   const sliderInline = "const AGYWE_EFFORT_SLIDER_SRC = " + JSON.stringify(sliderBoot) + ";\n";
-  // v0.14：模型品牌图标（不依赖 React fiber，只读 DOM 文字，preload 环境直接执行；自带调度层，暴露 window.__agyweModelGlyphs）
-  const glyphsPath = path.join(PAYLOAD, "model-glyphs.js");
-  const glyphsInline = fs.existsSync(glyphsPath) ? wrapInline(fs.readFileSync(glyphsPath, "utf8")) : "";
   // v0.14.1：512K 上下文试管（水面物理 + canvas 渲染，不依赖 fiber，preload 直接执行；暴露 window.__agVialCore）
   const vialPath = path.join(PAYLOAD, "vial-core.js");
   const vialInline = fs.existsSync(vialPath) ? wrapInline(fs.readFileSync(vialPath, "utf8")) : "";
   const ov = new Map();
   ov.set("dist/main.js", Buffer.from(patchMain(main), "utf8"));
   ov.set("dist/customScheme.js", Buffer.from(patchScheme(scheme), "utf8"));
-  ov.set("dist/preload.js", Buffer.from(patchPreload(preload, inject, sliderInline + glyphsInline + vialInline), "utf8"));
+  ov.set("dist/preload.js", Buffer.from(patchPreload(preload, inject, sliderInline + vialInline), "utf8"));
   for (const p of PATCHED) ov.set("dist/agywe/orig/" + path.posix.basename(p), Buffer.from(fileBytes(pristine, p)));
   for (const rel of listPayload(PAYLOAD)) {
     if (rel === "preload-inject.js") continue;

@@ -271,10 +271,8 @@
       <div class="row"><label>12 小时制</label><label class="switch"><input type="checkbox" data-k="clock.h12"><span></span></label><small>显示成「下午 3:05」</small></div>
       <h4>思考档位</h4>
       <div class="row"><label>推理等级滑条</label><label class="switch"><input type="checkbox" data-k="effortSlider"><span></span></label><small>在模型选择面板里加一条可拖动的「推理等级」滑条：拖动 / 点击轨道 / 方向键切档，滑过档位立即生效，每个模型各自记住上次的档位；右键滑条可以调动画快慢和刻度点样式。检测到 Obsidian Prism 或独立版滑条插件已经挂了的时候自动让位，不会重复挂</small></div>
-      <div class="row"><label>模型品牌图标</label><label class="switch"><input type="checkbox" data-k="modelGlyphs"><span></span></label><small>给模型选择面板的每一行和输入框旁的模型按钮加品牌图标（Gemini / Claude / OpenAI / DeepSeek / 智谱），按当前档位着色：低档描边、中档填充、高档发光、超高紫晕、锁定挂锁。Antigravity 2.38 起官方自带图标，届时可以关掉这个</small></div>
-      <h4>用量（上下文 / 缓存命中 / 额度）</h4>
-      <div class="row"><label>用量卡片</label><select data-k="usage.mode"><option value="pill">小胶囊</option><option value="vial">试管</option><option value="card">卡片</option><option value="off">关</option></select><small>和播放器、番茄钟叠在一起。胶囊：上下文占了多少、缓存命中率、当前模型额度还剩多少；试管：一根会晃的水试管，水位就是上下文占用（来自 Obsidian Prism 的水面物理）；双击展开成卡片，多出每一轮的输入 / 输出 / 思考 token、生成速度、首字延迟、这个对话和今天、本月的总数。双击桌宠也能展开</small></div>
-      <div class="row"><label>额度</label><select data-k="usage.quota"><option value="auto">每 5 分钟查一次（展开卡片时最多每分钟一次）</option><option value="open">只在展开卡片时查</option><option value="off">不查，不显示额度</option></select><small>上下文和 token 数是读本机的对话记录（<code>.gemini\antigravity\conversations</code>），不联网。额度要问 Google：用的是 Antigravity 自己界面上查额度的同一个函数，跟你打开模型选择看额度一样</small></div>
+      <h4>用量</h4>
+      <div class="row"><label>用量卡片</label><select data-k="usage.mode"><option value="pill">小胶囊</option><option value="vial">试管</option><option value="card">卡片</option><option value="off">关</option></select><small>和播放器、番茄钟叠在一起。胶囊：上下文占了多少；试管：一根会晃的水试管，水位就是上下文占用（来自 Obsidian Prism 的水面物理）；双击展开成卡片，多出每一轮的输入 / 输出 / 思考 token、生成速度、首字延迟、这个对话和今天、本月的总数。双击桌宠也能展开。上下文和 token 数是读本机的对话记录（<code>.gemini\antigravity\conversations</code>），不联网；额度和缓存看 Antigravity 自带的「上下文和额度指示器」</small></div>
       <div id="ustats" class="stats"></div>
       <div class="row wrap"><label>统计范围</label><select id="udays"><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option></select><button id="urefresh">刷新</button><small class="muted">第一次打开要把所有对话过一遍，稍等一两秒</small></div>
       <h4>迷你播放器</h4>
