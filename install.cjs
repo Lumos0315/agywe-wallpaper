@@ -23,7 +23,7 @@ const path = require("path");
 const crypto = require("crypto");
 const cp = require("child_process");
 
-const AGYWE_VERSION = "0.16.0";
+const AGYWE_VERSION = "0.16.1";
 let TEXTS = null;
 try { TEXTS = require(path.join(__dirname, "payload", "texts.js")); } catch { TEXTS = null; }
 const PAYLOAD = path.join(__dirname, "payload");

@@ -1685,7 +1685,9 @@ function hasPendingInstaller() {
     if (!la) return false;
     const pend = path.join(la, "antigravity-updater", "pending");
     if (!fs.existsSync(pend)) return false;
-    return fs.readdirSync(pend).some((n) => /\.exe$/i.test(n));
+    // v0.16.1：没下完的更新包叫 temp-xxx.exe，会一直留在目录里；它不是待装的更新包，
+    // 算进去的话之后每次退出都会白启动一轮守候
+    return fs.readdirSync(pend).some((n) => /\.exe$/i.test(n) && !/^temp-/i.test(n));
   } catch { return false; }
 }
 function watchUpdater() {
@@ -1703,15 +1705,19 @@ function spawnWatcher(mode) {
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
   try {
     const psCmd = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${ps1}" -Mode ${mode}`;
-    const wmiScript = `$c=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(psCmd, "utf8").toString("base64")}')); $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$c}; exit $r.ReturnValue`;
+    // v0.16.1：默认终端是 Windows Terminal 时，-WindowStyle Hidden 拦不住它把新控制台接过去弹出窗口（守候最长 10 分钟，窗口就一直挂着）。
+    // 让 WMI 创建进程时带上 ShowWindow=0：控制台一创建就是隐藏的。CREATE_NO_WINDOW（CreateFlags）WMI 不收，返回 21
+    const wmiScript = `$c=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(psCmd, "utf8").toString("base64")}')); $s=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; if (-not $s) { exit 98 }; $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$c;ProcessStartupInformation=$s}; exit $r.ReturnValue`;
     require("child_process").execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-Command", wmiScript],
       { windowsHide: true, timeout: 2500, env, stdio: "ignore" });
     diagWrite(`[autofix] 已通过独立进程启动更新守候（${mode}）`);
     return;
-  } catch (e) { diagWrite(`[autofix] WMI 拉起失败，回退 detached spawn：${e && e.message || e}`); }
+  } catch (e) { diagWrite(`[autofix] WMI 拉起失败，回退直接 spawn：${e && e.message || e}`); }
   try {
+    // v0.16.1：去掉 detached —— 那样 PowerShell 没有控制台，连 -File 的脚本都不会执行就退出（退出码 0）。
+    // windowsHide 本来就给它一个隐藏的控制台，Windows 上父进程退出也不会连带结束它
     const child = require("child_process").spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", ps1, "-Mode", mode],
-      { detached: true, stdio: "ignore", windowsHide: true, env, cwd: PLUGIN_DIR });
+      { stdio: "ignore", windowsHide: true, env, cwd: PLUGIN_DIR });
     child.unref();
     diagWrite(`[autofix] 已启动更新守候（pid ${child.pid}）`);
   } catch (e) { warn("spawn autofix failed", e); }

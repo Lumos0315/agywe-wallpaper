@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-12T01:56:18.624Z",
+  "entries": {
+    "Good to see you. What's next?": "很高兴见到你，接下来想做什么？",
+    "Hey there, what should we build today?": "很高兴见到你，今天想做什么？",
+    "Breadcrumb": "面包屑导航",
+    "Close Review": "关闭审阅",
+    "Review header": "审阅标题栏",
+    "View Split Diff": "分栏对比",
+    "Hide Whitespace Changes": "隐藏空白改动",
+    "Proceeded with": "继续执行",
+    "Terminal header": "终端标题栏",
+    "Terminal input": "终端输入框",
+    "Search tabs, files and more": "搜索标签页、文件等",
+    "Search for files in the project...": "在项目中搜索文件…",
+    "Sort and filter conversations": "排序和筛选对话",
+    "Open Project Picker": "打开项目选择器",
+    "Toggle AI Design Skills": "切换 AI Design Skills",
+    "Toggle Google Drive": "切换 Google Drive",
+    "Toggle Gmail": "切换 Gmail",
+    "Agent Settings": "Agent 设置",
+    "when working in these conversations.": "在这些对话中工作时生效。",
+    "Enter": "回车",
+    "Version 2.39.0": "版本 2.39.0",
+    "when working": "在",
+    "in these conversations": "这些对话中工作时",
+    "Close powershell.exe": "关闭 powershell.exe",
+    "Close C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe": "关闭 C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+  }
+}
